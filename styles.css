@@ -399,3 +399,6 @@ hr.sep { border: 0; border-top: 1px dashed var(--line); margin: 8px 0; width: 10
 .spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .ocr-filled { background: #fff8e1 !important; }
+.loc-link { display: block; color: var(--blue2); text-decoration: none; font-weight: 600; }
+.loc-addr { display: block; font-weight: 400; color: var(--muted, #778); font-size: 12px; }
+.dir-btn { color: var(--blue2); }

@@ -369,7 +369,8 @@ function Itinerary(trip) {
     return `<div class="li tap ${i.data.done ? 'done' : ''}" data-edit="${i.id}">
       <div style="width:52px;color:var(--blue);font-weight:700;font-size:14px">${esc(fmt.time(s))}${e ? `<div class="small muted" style="font-weight:400">${esc(fmt.time(e))}</div>` : ''}</div>
       <span class="badge sm">${icon(catIcon('activity', i.data.cat), 'sm')}</span>
-      <div class="grow"><div class="title">${esc(i.data.title)}</div>${i.data.location ? `<div class="sub">${icon('map-pin', 'sm')} ${esc(i.data.location)}</div>` : ''}${i.data.notes ? `<div class="sub">${esc(i.data.notes)}</div>` : ''}</div>
+      <div class="grow"><div class="title">${esc(i.data.title)}</div>${i.data.location ? `<a class="sub loc-link" href="${esc(appleMaps(i.data.location, i.data.address, i.data.lat, i.data.lon, trip))}" target="_blank" rel="noopener">${icon('map-pin', 'sm')} ${esc(i.data.location)}${i.data.address ? `<span class="loc-addr">${esc(i.data.address.split(',').slice(1, 4).join(',').trim())}</span>` : ''}</a>` : ''}${i.data.notes ? `<div class="sub">${esc(i.data.notes)}</div>` : ''}</div>
+      ${i.data.location ? `<a class="btn-i dir-btn" href="${esc(appleMaps(i.data.location, i.data.address, i.data.lat, i.data.lon, trip))}" target="_blank" rel="noopener" aria-label="${esc(t('Directions'))}">${icon('navigation', 'sm')}</a>` : ''}
       <button class="tick ${i.data.done ? 'on' : ''}" data-toggle="${i.id}" aria-label="${esc(t('Done'))}">${i.data.done ? icon('check', 'sm') : ''}</button></div>`;
   };
   const html = `${bar(t('Itinerary'), addBtn('add-activity'))}
@@ -383,18 +384,29 @@ function Itinerary(trip) {
   </main>`;
   return { html };
 }
+function appleMaps(name, address, lat, lon, trip) {
+  if (lat != null && lon != null) return `https://maps.apple.com/?daddr=${lat},${lon}&q=${encodeURIComponent(name || address || '')}`;
+  const near = trip && trip.data.lat != null ? `&sll=${trip.data.lat},${trip.data.lon}` : '';
+  return `https://maps.apple.com/?daddr=${encodeURIComponent(address || name || '')}${near}`;
+}
 function activityForm(trip, item, day) {
   const d = item ? item.data : {};
   const start = d.start || `${day || trip.data.start || isoDate(new Date())}T09:00`;
   openForm({
     title: item ? t('Edit activity') : t('New activity'),
-    values: { title: d.title, cat: d.cat || 'sightseeing', start, end: d.end || '', location: d.location, notes: d.notes },
+    values: { title: d.title, cat: d.cat || 'sightseeing', start, end: d.end || isoDT(new Date(parseD(start).getTime() + 3600e3)), location: { text: d.location || '', address: d.address || '', lat: d.lat ?? null, lon: d.lon ?? null }, notes: d.notes },
     fields: [
       { k: 'title', l: 'Title', req: true }, { k: 'cat', l: 'Category', type: 'select', opts: catOptions('activity') },
       { k: 'start', l: 'Start', type: 'datetime-local' }, { k: 'end', l: 'End', type: 'datetime-local' },
-      { k: 'location', l: 'Location' }, { k: 'notes', l: 'Notes', type: 'textarea' },
+      { k: 'location', l: 'Location', type: 'place', full: true, near: trip.data }, { k: 'notes', l: 'Notes', type: 'textarea' },
     ],
-    onSave: v => Store.put('activity', v, { id: item && item.id, tripId: trip.id }),
+    onSave: v => {
+      const L0 = v.location || {};
+      const changed = L0.text !== (d.location || '');
+      const loc = { location: L0.text || '', address: L0.text ? (changed && L0.lat == null ? '' : L0.address || '') : '', lat: L0.text ? L0.lat ?? null : null, lon: L0.text ? L0.lon ?? null : null };
+      if (v.end && v.end < v.start) v.end = v.start;
+      Store.put('activity', { ...v, ...loc }, { id: item && item.id, tripId: trip.id });
+    },
     onDelete: item && (() => Store.remove(item.id)),
   });
 }
@@ -416,6 +428,7 @@ function PlacesMap(trip) {
   return {
     html, mount() {
       const pts = places.map(p => ({ lat: p.data.lat, lon: p.data.lon, label: p.data.name, color: p.data.visited ? '#0a9966' : '#216bd9', ic: catIcon('activity', p.data.cat), id: p.id }))
+        .concat(Store.list('activity', trip.id).filter(a => a.data.lat != null).map(a => ({ lat: a.data.lat, lon: a.data.lon, label: `${a.data.title} · ${a.data.location}`, color: '#8b5cf6', ic: catIcon('activity', a.data.cat) })))
         .concat(Store.list('hotel', trip.id).filter(h => h.data.lat != null).map(h => ({ lat: h.data.lat, lon: h.data.lon, label: h.data.name, color: '#ff7a54', ic: 'bed-double' })));
       drawMap(pts, trip.data.lat != null ? [trip.data.lat, trip.data.lon] : null);
     },
@@ -911,7 +924,7 @@ function fieldHTML(f, v) {
     case 'check': return `<label class="check"><input type="checkbox" id="${id}" ${val ? 'checked' : ''}><span>${esc(label)}</span></label>`;
     case 'image': return `<div class="field"><span>${esc(label)}</span><div id="${id}_prev">${val ? `<img class="photo" src="${esc(val)}" alt="">` : ''}</div>
       <div class="btn-row"><label class="btn ghost">${icon('camera', 'sm')} ${esc(t('Choose photo'))}<input type="file" accept="image/*" id="${id}" hidden></label>${val ? `<button type="button" class="btn danger" data-clear="${f.k}">${esc(t('Remove photo'))}</button>` : ''}</div></div>`;
-    case 'place': return `<div class="field"><span>${esc(label)}</span><div class="row"><input id="${id}" value="${esc(val.text || '')}" style="flex:1" autocomplete="off"><button type="button" class="btn ghost" data-place-search="${f.k}" style="min-height:46px">${icon('search', 'sm')}</button></div><div id="${id}_res" class="small"></div></div>`;
+    case 'place': return `<div class="field"><span>${esc(label)}</span><div class="row"><input id="${id}" value="${esc(val.text || '')}" style="flex:1" autocomplete="off" placeholder="${esc(t('Type a place, then tap search'))}" enterkeyhint="search"><button type="button" class="btn ghost" data-place-search="${f.k}" style="min-height:46px">${icon('search', 'sm')}</button></div><div id="${id}_res" class="small"></div></div>`;
     default: return `<label class="field"><span>${esc(label)}</span><input id="${id}" type="${f.type || 'text'}" ${f.type === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${esc(val)}" ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.up ? 'autocapitalize="characters"' : ''}></label>`;
   }
 }
@@ -950,12 +963,14 @@ function openForm({ title, fields, values, onSave, onDelete }) {
       const q = input.value.trim(); if (!q) return;
       box.innerHTML = '…';
       try {
-        const res = (await searchPlaces(q)).slice(0, 5);
+        const fdef = flat.find(x => x.k === k) || {};
+        const res = (await searchPlaces(q, fdef.near)).slice(0, 6);
         box.innerHTML = res.length ? `<div class="list">${res.map((r, i) => `<div class="li tap" data-r="${i}">${icon('map-pin', 'sm')}<div class="grow"><b>${esc(r.name)}</b><div class="sub">${esc(r.address)}</div></div></div>`).join('')}</div>` : esc(t('No results'));
         box.querySelectorAll('[data-r]').forEach(el => el.onclick = () => {
           const r = res[+el.dataset.r];
           const short = r.address.split(',').map(x => x.trim()).filter((x, i, a) => i === 0 || i === a.length - 1).join(', ');
-          input.value = short; vals[k] = { text: short, lat: r.lat, lon: r.lon };
+          if (fdef.full) { input.value = r.name; vals[k] = { text: r.name, address: r.address, lat: r.lat, lon: r.lon }; }
+          else { input.value = short; vals[k] = { text: short, lat: r.lat, lon: r.lon }; }
           box.innerHTML = `<span style="color:var(--green)">${icon('check', 'sm')} ${esc(short)}</span>`;
         });
       } catch { box.innerHTML = esc(t('Offline – changes will sync later').split('–')[0]); }
@@ -1014,6 +1029,7 @@ function sampleTrip() {
 
 // ---------- Sự kiện ----------
 document.addEventListener('click', async e => {
+  if (e.target.closest('a[href]')) return;
   const el = e.target.closest('[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person]');
   if (!el || el.closest('.sheet')) return;
   const trip = route[0] === 'trip' ? Store.get(route[1]) : null;
