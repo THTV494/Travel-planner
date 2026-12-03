@@ -233,7 +233,6 @@ function Home() {
     </div>
     <img src="mascot.png" alt="" class="home-duck">
     <h2>${esc(t('My Trips'))}</h2>
-    <p>${esc(Store.family ? Store.family.name : t('Plan your next adventure'))}</p>
   </section>
   <main class="wrap lift stack">
     ${!trips.length ? `<div class="card">${empty('plane', t('No trips yet'), t('Tap + to create your first trip.'))}
@@ -418,7 +417,6 @@ function PlacesMap(trip) {
   const html = `${bar(t('Map'), addBtn('add-place'))}
   <main class="wrap stack">
     <div id="map" class="map"></div>
-    ${trip.data.lat != null ? `<a class="btn ghost block" href="https://maps.apple.com/?ll=${trip.data.lat},${trip.data.lon}&z=12&t=m" target="_blank" rel="noopener">${icon('map', 'sm')} ${esc(t('Explore in Apple Maps'))}</a>` : ''}
     ${places.length ? `<div class="list">${places.map(p => `<div class="li">
       <span class="badge sm" style="${p.data.visited ? 'color:var(--green)' : ''}">${icon(catIcon('activity', p.data.cat), 'sm')}</span>
       <div class="grow tap" data-focus="${p.id}"><div class="title">${esc(p.data.name)} <a class="apple-link" href="https://maps.apple.com/?q=${encodeURIComponent(p.data.name)}&ll=${p.data.lat},${p.data.lon}" target="_blank" rel="noopener">${esc(t('Apple Maps'))} ›</a></div><div class="sub">${esc((p.data.address || '').split(',').slice(0, 3).join(','))}</div></div>
@@ -655,7 +653,7 @@ function Flights(trip) {
   return { html: `${bar(t('Flights'), addBtn('add-flight'))}
   <section class="fl-hero"><img src="mascot.png" alt="" class="fl-duck"><div><div class="fl-hero-t">${esc(t('%d flights', list.length))}</div><div class="fl-hero-s">${esc(t('%d with you on board', mine.length))}</div></div></section>
   <main class="wrap stack fl-wrap">
-    <div class="fl-actions"><button class="fl-big" data-act="add-flight">${icon('plane')}<b>${esc(t('Add flight'))}</b><small>${esc(t('Snap your ticket'))}</small></button><button class="fl-big" data-go="#/trip/${trip.id}/hotels">${icon('bed-double')}<b>${esc(t('Hotels'))}</b><small>${esc(t('%d bookings', Store.list('hotel', trip.id).length))}</small></button></div>
+    <div class="fl-actions"><button class="fl-big" data-act="add-flight">${icon('plane')}<b>${esc(t('Add flight'))}</b><small>${esc(t('Snap your ticket'))}</small></button></div>
     ${up.length ? `<div class="sec-title">${esc(t('Upcoming flights'))}</div>${up.map(flightCard).join('')}` : ''}
     ${!list.length ? `<div class="card">${empty('plane', t('No flights yet'), t('Save your boarding passes and e-tickets here.'))}</div>` : ''}
     ${past.length ? `<div class="sec-title">${esc(t('Past flights'))}</div>${past.map(flightCard).join('')}` : ''}

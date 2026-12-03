@@ -497,3 +497,11 @@ a, .add-li, .apple-link, .loc-link, .dir-btn, .sheet-h .btn-i { color: var(--ink
 .home-duck { bottom: auto; top: calc(var(--safe-t) + 52px); right: 14px; width: 74px; }
 .hero:not(.compact):has(.home-duck) h2, .hero:has(.home-duck) p { padding-right: 84px; }
 .hero::before, .hero::after { display: none; }
+
+/* v15: bobbing duck everywhere, single add-flight tile */
+@keyframes duckbob { 0%,100% { transform: translateY(0) rotate(var(--r,0deg)); } 50% { transform: translateY(-9px) rotate(calc(var(--r,0deg) * -1)); } }
+.home-duck { --r: 6deg; animation: duckbob 2.4s ease-in-out infinite; }
+.fl-duck { --r: -6deg; animation: duckbob 2.4s ease-in-out infinite; }
+.hello-duck { --r: 3deg; animation: duckbob 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .home-duck, .fl-duck, .hello-duck { animation: none; } }
+.fl-actions { grid-template-columns: 1fr; }
