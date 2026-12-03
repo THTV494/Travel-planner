@@ -739,10 +739,3 @@ body.photo-bg .tile { background: rgba(255,255,255,.92); }
   96%, 100% { transform: none; }
 }
 
-.te-sug { width: min(100%, 420px); background: rgba(30,30,34,.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-radius: 16px; overflow: hidden; margin-top: 4px; }
-.te-sug[hidden] { display: none; }
-.te-sug button { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; background: none; border: 0; color: #fff; padding: 10px 14px; cursor: pointer; font-family: inherit; }
-.te-sug button + button { border-top: 1px solid rgba(255,255,255,.12); }
-.te-sug span { display: grid; min-width: 0; }
-.te-sug b { font-size: 15px; }
-.te-sug small { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

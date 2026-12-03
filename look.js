@@ -36,23 +36,48 @@ function bgCSS(bg, seed) {
 }
 const tripBg = trip => bgCSS(trip.data.bg, trip.data.destination || trip.data.name);
 
+// Ảnh nền: chỉ ảnh phong cảnh của thành phố (không lấy ảnh người)
+const NOT_SCENE = /portrait|headshot|selfie|\bface\b|\bmask|people|person|\bman\b|\bwoman\b|\bboy\b|\bgirl\b|minister|president|politician|mayor|governor|actor|actress|singer|player|athlete|press|conference|interview|meeting|speech|protest|court|trial|wedding|ceremony|award|signing|visit|official|\bmr\b|\bmrs\b|\bms\b|\bdr\b|logo|flag|coat.of.arms|seal|emblem|map|locator|diagram|chart|poster|cover|document|\d{3,}x\d{3,}/i;
+const wq = async (host, params) => {
+  const u = `https://${host}/w/api.php?action=query&format=json&origin=*&` + Object.entries(params).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+  return (await fetch(u)).json();
+};
 const Photos = {
   mem: {},
   place: q => String(q || '').split(',')[0].trim(),
   thumb: url => url.replace(/\/(\d+)px-/, '/330px-'),
-  async lead(q) {
-    const full = String(q || '').trim();
-    if (full.includes(',') && !/\d/.test(full.split(',')[0])) { const r0 = await this.leadOne(full.split(',').slice(0, 2).join(',').trim()); if (r0) return r0; }
-    return this.leadOne(this.place(q));
+  scene: (name, w, h) => !NOT_SCENE.test(decodeURIComponent(String(name || '')).replace(/[_-]/g, ' ')) && (!w || w >= h * 1.15),
+  // Tên thành phố (tiếng Việt hay tiếng Anh) -> bài Wikipedia tiếng Anh về địa danh đó
+  async resolve(q) {
+    const k = 'r:' + q.toLowerCase(); if (k in this.mem) return this.mem[k];
+    let title = null;
+    try {
+      if (/[^\x00-\x7f]/.test(q)) {
+        const j = await wq('vi.wikipedia.org', { generator: 'search', gsrsearch: q, gsrlimit: 3, prop: 'langlinks|coordinates', lllang: 'en' });
+        const ps = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index);
+        const p = ps.find(x => x.coordinates && x.langlinks) || ps.find(x => x.langlinks);
+        if (p) title = p.langlinks[0]['*'];
+      }
+      if (!title) {
+        const j = await wq('en.wikipedia.org', { generator: 'search', gsrsearch: q, gsrlimit: 3, prop: 'coordinates' });
+        const ps = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index);
+        const p = ps.find(x => x.coordinates); if (p) title = p.title;
+      }
+    } catch {}
+    return (this.mem[k] = title);
   },
-  async leadOne(q) {
-    if (!q) return null;
+  async lead(q) {
+    q = this.place(q); if (!q) return null;
     const k = 'lead:' + q.toLowerCase(); if (k in this.mem) return this.mem[k];
     try {
-      const u = `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=1280&titles=${encodeURIComponent(q)}`;
-      const j = await (await fetch(u)).json();
-      const p = Object.values((j.query && j.query.pages) || {})[0];
-      let r = p && p.thumbnail && !/\.svg/i.test(p.thumbnail.source) ? { img: p.thumbnail.source, credit: 'Wikipedia' } : null;
+      const title = await this.resolve(q);
+      let r = null;
+      if (title) {
+        const j = await wq('en.wikipedia.org', { redirects: 1, prop: 'pageimages', piprop: 'thumbnail|name', pithumbsize: 1280, titles: title });
+        const p = Object.values((j.query && j.query.pages) || {})[0];
+        const th = p && p.thumbnail;
+        if (th && !/\.svg/i.test(th.source) && this.scene(p.pageimage, th.width, th.height)) r = { img: th.source, credit: 'Wikipedia' };
+      }
       if (!r) r = (await this.search(q))[0] || null;
       return (this.mem[k] = r);
     } catch { return null; }
@@ -60,18 +85,21 @@ const Photos = {
   async search(q) {
     q = String(q || '').trim(); if (!q) return [];
     const k = 's:' + q.toLowerCase(); if (this.mem[k]) return this.mem[k];
+    const name = (await this.resolve(this.place(q))) || q;
     const run = async s => {
-      const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch=${encodeURIComponent(s + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|size|extmetadata&iiextmetadatafilter=Artist&iiurlwidth=1280`;
-      const j = await (await fetch(u)).json();
+      const j = await wq('commons.wikimedia.org', { generator: 'search', gsrnamespace: 6, gsrlimit: 40, gsrsearch: s + ' filetype:bitmap', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'Artist', iiurlwidth: 1280 });
       return Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index).map(p => {
         const ii = p.imageinfo && p.imageinfo[0];
-        if (!ii || !ii.thumburl || ii.width < 900 || ii.height > ii.width * 1.6) return null;
+        if (!ii || !ii.thumburl || ii.width < 1000 || !this.scene(p.title, ii.width, ii.height)) return null;
         const artist = ((ii.extmetadata && ii.extmetadata.Artist && ii.extmetadata.Artist.value) || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
         return { img: ii.thumburl, credit: artist.slice(0, 32) || 'Wikimedia' };
       }).filter(Boolean);
     };
     let out = [];
-    try { out = await run(q + ' skyline'); if (out.length < 12) out = out.concat(await run(q)); } catch {}
+    for (const s of [`intitle:"${name}" skyline`, `intitle:"${name}" panorama`, `intitle:"${name}" view`, `"${name}" landscape`]) {
+      try { out = out.concat(await run(s)); } catch {}
+      if (out.length >= 18) break;
+    }
     const seen = new Set(); out = out.filter(x => !seen.has(x.img) && seen.add(x.img)).slice(0, 30);
     if (out.length) this.mem[k] = out;
     return out;
@@ -206,7 +234,6 @@ function tripForm(trip) {
     <div class="te-body">
       <input class="te-name" value="${esc(d.name || '')}" placeholder="${esc(t('Trip name'))}" autocomplete="off" enterkeyhint="next">
       <label class="te-dest">${icon('map-pin', 'sm')}<input value="${esc(d.destination || '')}" placeholder="${esc(t('Where to? (e.g. Seattle)'))}" autocomplete="off" enterkeyhint="done"></label>
-      <div class="te-sug" hidden></div>
       <div class="te-days"></div><div class="te-range"></div>
       <div class="te-acts"><button type="button" data-dates>${icon('calendar-range')}<span>${esc(t('Change dates'))}</span></button><i></i><button type="button" data-bg>${icon('image')}<span>${esc(t('Background'))}</span></button></div>
       <textarea class="te-notes" rows="2" placeholder="${esc(t('Notes (optional)'))}">${esc(d.notes || '')}</textarea>
@@ -216,7 +243,7 @@ function tripForm(trip) {
   document.body.style.overflow = 'hidden';
   const s = sheetEl;
   const nameI = $('.te-name', s), destI = $('.te-dest input', s);
-  const seed = () => st.photoQ || destI.value.trim() || nameI.value.trim();
+  const seed = () => destI.value.trim() || nameI.value.trim();
   const long = x => parseD(x).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short', year: 'numeric' });
   const paint = () => {
     $('.te-bg', s).setAttribute('style', bgCSS(st.bg, seed()));
@@ -236,30 +263,7 @@ function tripForm(trip) {
       if (r && st.auto && seed() === q && sheetEl === s) { st.bg = r; paint(); }
     }, 650);
   };
-  const sug = $('.te-sug', s);
-  let sTimer = null, sRes = [];
-  const suggest = () => {
-    clearTimeout(sTimer);
-    const q = destI.value.trim();
-    if (q.length < 3) { sug.hidden = true; return; }
-    sTimer = setTimeout(async () => {
-      try { sRes = (await searchPlaces(q)).slice(0, 6); } catch { sRes = []; }
-      if (destI.value.trim() !== q) return;
-      sug.innerHTML = sRes.map((r, i) => `<button type="button" data-sug="${i}">${icon('map-pin', 'sm')}<span><b>${esc(r.name)}</b><small>${esc(r.address)}</small></span></button>`).join('');
-      sug.hidden = !sRes.length;
-    }, 700);
-  };
-  sug.addEventListener('click', ev => {
-    const b = ev.target.closest('[data-sug]'); if (!b) return;
-    const r = sRes[+b.dataset.sug];
-    const parts = r.address.split(',').map(x => x.trim());
-    if (parts.length > 1 && /^\d+[a-z]?$/i.test(parts[0])) parts.splice(0, 2, parts[0] + ' ' + parts[1]);
-    destI.value = /\d/.test(r.name) || parts.length > 4 ? parts.slice(0, Math.min(4, parts.length - 1)).join(', ') : `${r.name}${r.state && r.state !== r.name ? ', ' + r.state : ''}`;
-    st.lat = r.lat; st.lon = r.lon; st.photoQ = r.city ? `${r.city}${r.state ? ', ' + r.state : ''}` : r.name;
-    sug.hidden = true; destI.blur();
-    lookup();
-  });
-  destI.addEventListener('input', () => { st.lat = st.lon = null; st.photoQ = null; lookup(); suggest(); });
+  destI.addEventListener('input', () => { st.lat = st.lon = null; lookup(); });
   nameI.addEventListener('input', () => { if (!destI.value.trim()) lookup(); });
   nameI.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); destI.focus(); } });
   destI.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); destI.blur(); } });
