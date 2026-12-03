@@ -160,6 +160,7 @@ begin
   if not public._admin_ok(p_family, p_admin) then perform pg_sleep(1); raise exception 'not_admin'; end if;
   if c !~ '^[0-9]{4,10}$' then raise exception 'bad_code'; end if;
   if exists (select 1 from public.families where code = c and id <> p_family) then raise exception 'code_taken'; end if;
+  if exists (select 1 from public.group_admin where admin_name = c) then raise exception 'code_taken'; end if;
   update public.families set code = c where id = p_family;
   return c;
 end $$;
@@ -189,6 +190,68 @@ language sql security definer stable set search_path = public as $$
   select name from public.families order by created_at limit 1;
 $$;
 grant execute on function public.group_name() to anon, authenticated;
+
+-- Thành viên bị admin xoá khỏi nhóm (không vào lại được bằng mã thường)
+create table if not exists public.removed_members (
+  family_id uuid not null references public.families on delete cascade,
+  user_id uuid not null,
+  removed_at timestamptz not null default now(),
+  primary key (family_id, user_id)
+);
+alter table public.removed_members enable row level security;
+revoke all on public.removed_members from anon, authenticated;
+
+-- Vào nhóm bằng mã truy cập hoặc mã admin. Trùng tên = cùng một người: gộp vào, không tạo bản sao.
+create or replace function public.join_group(p_code text, p_member text, p_color text default null)
+returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  fam public.families;
+  c text := upper(trim(coalesce(p_code, '')));
+  nm text := left(trim(coalesce(p_member, '')), 40);
+  adm boolean;
+  old uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if nm = '' then raise exception 'bad_name'; end if;
+  select f.* into fam from public.families f
+    where f.code = c or exists (select 1 from public.group_admin a where a.family_id = f.id and a.admin_name = c)
+    order by f.created_at limit 1;
+  if fam.id is null then perform pg_sleep(1); raise exception 'code_not_found'; end if;
+  adm := exists (select 1 from public.group_admin a where a.family_id = fam.id and a.admin_name = c);
+  if adm then
+    delete from public.removed_members where family_id = fam.id and user_id = auth.uid();
+  elsif exists (select 1 from public.removed_members where family_id = fam.id and user_id = auth.uid()) then
+    raise exception 'removed';
+  end if;
+  -- Cùng tên nhưng máy/trình duyệt khác: chuyển dữ liệu của tên cũ sang máy này
+  for old in select user_id from public.members
+      where family_id = fam.id and user_id <> auth.uid() and lower(name) = lower(nm) loop
+    update public.items set data = replace(data::text, old::text, auth.uid()::text)::jsonb, updated_at = now()
+      where family_id = fam.id and data::text like '%' || old::text || '%';
+    delete from public.locations where user_id = old and family_id = fam.id;
+    delete from public.members where family_id = fam.id and user_id = old;
+  end loop;
+  insert into public.members (family_id, user_id, name, color) values (fam.id, auth.uid(), nm, p_color)
+    on conflict (family_id, user_id) do update set name = excluded.name, color = coalesce(excluded.color, members.color);
+  return json_build_object('id', fam.id, 'name', fam.name, 'code', fam.code, 'is_admin', adm);
+end $$;
+revoke all on function public.join_group(text, text, text) from public, anon;
+grant execute on function public.join_group(text, text, text) to authenticated;
+
+-- Admin xoá thành viên khỏi nhóm
+create or replace function public.remove_member(p_family uuid, p_admin text, p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_member(p_family) then raise exception 'not_member'; end if;
+  if not public._admin_ok(p_family, p_admin) then perform pg_sleep(1); raise exception 'not_admin'; end if;
+  if p_user = auth.uid() then raise exception 'cannot_remove_self'; end if;
+  delete from public.locations where user_id = p_user and family_id = p_family;
+  delete from public.members where family_id = p_family and user_id = p_user;
+  insert into public.removed_members (family_id, user_id) values (p_family, p_user) on conflict do nothing;
+end $$;
+revoke all on function public.remove_member(uuid, text, uuid) from public, anon;
+grant execute on function public.remove_member(uuid, text, uuid) to authenticated;
 
 -- Quyền truy cập bảng cho người dùng đã đăng nhập (dự án Supabase mới không tự cấp)
 grant usage on schema public to anon, authenticated;

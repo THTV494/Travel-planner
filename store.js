@@ -154,8 +154,10 @@ const Store = {
 
   async joinFamily(code, memberName) {
     await this.ensureUser();
-    const { data, error } = await this.sb.rpc('join_family', { p_code: code.trim().toUpperCase(), p_member: memberName, p_color: this.me.color });
+    const c = code.trim().toUpperCase();
+    const { data, error } = await this.sb.rpc('join_group', { p_code: c, p_member: memberName, p_color: this.me.color });
     if (error) throw error;
+    this.adminCode = data.is_admin ? c : '';
     return this._joined(data, memberName);
   },
 
@@ -172,6 +174,18 @@ const Store = {
     this.persist();
     this.sync();
     return this.family;
+  },
+
+  get adminCode() { try { return localStorage.getItem('ht.adminCode') || ''; } catch { return ''; } },
+  set adminCode(v) { try { if (v) localStorage.setItem('ht.adminCode', v); else localStorage.removeItem('ht.adminCode'); } catch {} },
+  online: new Set(),
+
+  async removeMember(uid) {
+    const { error } = await this.sb.rpc('remove_member', { p_family: this.family.id, p_admin: this.adminCode, p_user: uid });
+    if (error) throw error;
+    this.members = this.members.filter(m => m.user_id !== uid);
+    this.locations = this.locations.filter(l => l.user_id !== uid);
+    this.persist(); this.emit();
   },
 
   async publicGroupName() {
@@ -203,6 +217,11 @@ const Store = {
     return data;
   },
 
+  setPresence(on) {
+    if (!this._channel) return;
+    (on ? this._channel.track({ at: Date.now() }) : this._channel.untrack()).catch(() => {});
+  },
+
   async leaveFamily() {
     try {
       if (this.sb && this.userId && this.family) {
@@ -211,7 +230,7 @@ const Store = {
       }
     } catch (e) { console.warn(e); }
     if (this._channel) { this.sb.removeChannel(this._channel); this._channel = null; }
-    this.family = null; this.members = []; this.locations = []; this.pending.clear(); this.lastPull = null;
+    this.family = null; this.adminCode = ""; this.online = new Set(); this.members = []; this.locations = []; this.pending.clear(); this.lastPull = null;
     this.items = {};
     this.persist(); this.setStatus();
   },
@@ -240,8 +259,9 @@ const Store = {
         try {
           if (/JWT|jwt|401|session|PGRST30/i.test(this.lastError + ' ' + (e && e.status))) { await this.sb.auth.signOut().catch(() => {}); this.userId = null; }
           await this.ensureUser();
-          const r = await this.sb.rpc('join_family', { p_code: this.family.code, p_member: this.me.name || 'Bạn', p_color: this.me.color });
+          const r = await this.sb.rpc('join_group', { p_code: this.adminCode || this.family.code, p_member: this.me.name || 'Bạn', p_color: this.me.color });
           if (!r.error) { this._again = true; return; }
+          if (/removed/.test(r.error.message || '')) { this.kicked = true; await this.leaveFamily(); return; }
         } catch (e2) { console.warn('heal failed', e2); }
       }
       this.setStatus(navigator.onLine ? 'error' : 'offline');
@@ -309,6 +329,7 @@ const Store = {
     ]);
     if (m.error) throw m.error;
     if (l.error) throw l.error;
+    if (this.userId && !m.data.some(x => x.user_id === this.userId)) throw new Error('not_member');
     this.members = m.data;
     this.locations = l.data;
     const fam = await this.sb.from('families').select('*').eq('id', this.family.id).maybeSingle();
@@ -319,7 +340,12 @@ const Store = {
   subscribe() {
     if (this._channel || !this.family) return;
     const f = `family_id=eq.${this.family.id}`;
-    this._channel = this.sb.channel('family-' + this.family.id)
+    this._channel = this.sb.channel('family-' + this.family.id, { config: { presence: { key: this.userId || 'x' } } })
+      .on('presence', { event: 'sync' }, () => {
+        const st = this._channel ? this._channel.presenceState() : {};
+        this.online = new Set(Object.keys(st));
+        this.emit();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: f }, p => {
         if (p.new && p.new.id && this.merge(p.new)) {
           if (!this.lastPull || p.new.updated_at > this.lastPull) this.lastPull = p.new.updated_at;
@@ -333,6 +359,7 @@ const Store = {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter: f }, () => this.loadPeople().catch(() => {}))
       .subscribe(status => {
+        if (status === 'SUBSCRIBED' && document.visibilityState === 'visible') this._channel.track({ at: Date.now() }).catch(() => {});
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           this.sb.removeChannel(this._channel); this._channel = null;
         }

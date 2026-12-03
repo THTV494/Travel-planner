@@ -30,9 +30,9 @@ const Install = (() => {
       <span class="ig-url">thtv494.github.io</span>
       <div class="ig-tools"><span>‹</span><span>›</span><span class="${highlight ? 'ig-hl' : ''}">${shareGlyph}</span><span>▢</span><span>⧉</span></div></div>`;
   }
-  const menuMock = `<div class="ig-menu"><div>${L('Sao chép', 'Copy')}</div><div>${L('Thêm vào Mục ưa thích', 'Add to Favorites')}</div>
+  const menuMock = () => `<div class="ig-menu"><div>${L('Sao chép', 'Copy')}</div><div>${L('Thêm vào Mục ưa thích', 'Add to Favorites')}</div>
     <div class="ig-hl-row">${plusSq}<b>${L('Thêm vào MH chính', 'Add to Home Screen')}</b><small>${L('(tiếng Anh: Add to Home Screen)', '')}</small></div><div>${L('Tìm trên trang', 'Find on Page')}</div></div>`;
-  const addMock = `<div class="ig-add"><span>${L('Huỷ', 'Cancel')}</span><b>${L('Thêm vào MH chính', 'Add to Home Screen')}</b><span class="ig-hl-txt">${L('Thêm', 'Add')}</span>
+  const addMock = () => `<div class="ig-add"><span>${L('Huỷ', 'Cancel')}</span><b>${L('Thêm vào MH chính', 'Add to Home Screen')}</b><span class="ig-hl-txt">${L('Thêm', 'Add')}</span>
     <div class="ig-app"><img src="icon-180.png" alt=""><div><b>Travel Planner</b><small>thtv494.github.io</small></div></div></div>`;
 
   function steps() {
@@ -56,7 +56,7 @@ const Install = (() => {
           : L(`Nút <b>${shareGlyph}</b> nằm ở thanh dưới cùng (hoặc bấm <b>⋯</b> trước nếu không thấy).`, `The <b>${shareGlyph}</b> button is in the bottom bar (tap <b>⋯</b> first if you can't see it).`),
         phoneBar(true)],
       [L('Chọn “Thêm vào MH chính”', 'Choose “Add to Home Screen”'),
-        L('Kéo xuống nếu chưa thấy. Máy để tiếng Anh thì là <b>Add to Home Screen</b>.', 'Scroll down if you don\'t see it.'), menuMock],
+        L('Kéo xuống nếu chưa thấy. Máy để tiếng Anh thì là <b>Add to Home Screen</b>.', 'Scroll down if you don\'t see it.'), menuMock()],
       [L('Bấm “Thêm”', 'Tap “Add”'), L('Biểu tượng Travel Planner sẽ có trên màn hình chính. Từ nay mở app từ biểu tượng đó.', 'The Travel Planner icon will appear on your home screen. Open the app from there from now on.'), addMock],
     ];
   }
@@ -70,6 +70,7 @@ const Install = (() => {
     const el = document.createElement('div');
     el.className = 'ig-bg';
     el.innerHTML = `<div class="ig" role="dialog" aria-modal="true" aria-labelledby="ig-t">
+      <div class="ig-lang"><button type="button" data-igl="vi" class="${vi() ? 'on' : ''}">🇻🇳 Tiếng Việt</button><button type="button" data-igl="en" class="${vi() ? '' : 'on'}">🇺🇸 English</button></div>
       <div class="ig-head"><img src="icon-180.png" alt="" class="ig-icon"><div><h2 id="ig-t">${L('Cài Travel Planner lên điện thoại', 'Install Travel Planner')}</h2>
         <p>${L('Miễn phí, chỉ mất 10 giây. Sau đó app mở như ứng dụng thật và dùng được cả khi không có mạng.', 'Free, takes 10 seconds. It then opens like a real app and works offline.')}</p></div></div>
       ${code ? `<div class="ig-code"><div>${L('Bạn được mời vào nhóm đi chơi. Hãy nhớ mã này:', 'You were invited to a trip group. Remember this code:')}</div><b>${esc(code)}</b>
@@ -79,6 +80,7 @@ const Install = (() => {
       <button type="button" class="btn ghost block ig-later">${L('Để sau, dùng trên trình duyệt', 'Later, use in the browser')}</button>
     </div>`;
     document.body.appendChild(el);
+    el.querySelectorAll('[data-igl]').forEach(x => x.onclick = () => { setLang(x.dataset.igl); show(true); if (typeof render === 'function') render(); });
     el.querySelector('.ig-later').onclick = () => { try { sessionStorage.setItem('ht.installSkip', '1'); } catch {} el.remove(); };
     const cp = el.querySelector('.ig-copy');
     if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(code); cp.textContent = L('Đã sao chép ✓', 'Copied ✓'); } catch { cp.textContent = code; } };

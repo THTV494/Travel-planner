@@ -351,3 +351,14 @@ body.themed .fab { background: linear-gradient(135deg, var(--th2), var(--th1)); 
 .list.plain { box-shadow: none; }
 .settle { padding: 4px 0; }
 hr.sep { border: 0; border-top: 1px dashed var(--line); margin: 8px 0; width: 100%; }
+
+/* Thành viên đang mở app */
+.av-wrap { position: relative; flex: none; display: inline-flex; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #c3cad9; border: 2px solid var(--card, #fff); vertical-align: middle; }
+.dot.on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.2); }
+.av-wrap .dot { position: absolute; right: -2px; bottom: -2px; }
+.online-n { float: right; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--green); }
+.online-n .dot { border: 0; width: 9px; height: 9px; }
+.ig-lang { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 8px; }
+.ig-lang button { border: 0; background: var(--tint); color: var(--blue2); font: inherit; font-weight: 700; font-size: 14px; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.ig-lang button.on { background: var(--blue2); color: #fff; }

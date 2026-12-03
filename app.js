@@ -398,7 +398,7 @@ function drawMap(points, center, people) {
   if (!el || !window.L) { if (el) el.innerHTML = `<div class="empty small">${esc(t('Connect to the internet to load the forecast.').replace(/.*/, 'Map unavailable offline'))}</div>`; return; }
   let st = keepMaps[key];
   if (!st || st.el !== el) {
-    const map = L.map(el, { zoomControl: false, attributionControl: true }).setView(center || [47.61, -122.33], center ? 12 : 9);
+    const map = L.map(el, { zoomControl: false, attributionControl: true }).setView(center || [39.5, -98.35], center ? 12 : 3);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     st = keepMaps[key] = { el, map, layer: L.layerGroup().addTo(map), fitted: false, markers: {}, remove() { map.remove(); } };
   }
@@ -725,6 +725,7 @@ function Gate() {
 }
 
 // ---------- Trang nhóm ----------
+const dot = on => `<i class="dot ${on ? 'on' : ''}"></i>`;
 function Group() {
   const g = Store.family;
   const locs = Store.locations;
@@ -733,20 +734,20 @@ function Group() {
   <section class="hero compact"><div class="row"><span class="grow"><div class="small" style="opacity:.85">${esc(t('Your group'))}</div><h2 style="margin:2px 0 0">${esc(g.name)}</h2></span>${syncPill()}</div></section>
   <main class="wrap stack">
     ${Store.status === 'error' ? `<div class="card stack" style="border:2px solid var(--red)"><b style="color:var(--red)">${icon('wifi-off', 'sm')} ${esc(t('Not synced – others cannot see your changes yet'))}</b><div class="small muted" style="word-break:break-word">${esc(Store.lastError || '')}</div><button class="btn block" data-act="resync">${icon('refresh-cw', 'sm')} ${esc(t('Try again'))}</button></div>` : ''}
-    <div class="card stack"><div class="small muted">${esc(t('Access code'))}</div><div class="code-box">${esc(g.code)}</div>
-      <div class="small muted">${esc(t('Send this code to friends so they can join the trip.'))}</div>
-      <div class="btn-row"><button class="btn coral" data-act="invite">${icon('share-2', 'sm')} ${esc(t('Invite friends'))}</button><button class="btn ghost" data-act="copy-code">${icon('copy', 'sm')} ${esc(t('Copy'))}</button></div></div>
-    <div class="sec-title">${esc(t('Where is everyone?'))}</div>
+    <div class="list-h">${esc(t('Members'))} · ${people.length} <span class="online-n">${dot(true)} ${esc(t('%d online', people.filter(p => Store.online.has(p.user_id)).length))}</span></div>
+    <div class="list">${people.map(p => { const on = Store.online.has(p.user_id); return `<div class="li tap" data-person="${p.user_id}"><span class="av-wrap">${avatar(p.user_id)}${dot(on)}</span>
+      <div class="grow"><div class="title">${esc(p.name)}${p.user_id === Store.userId ? ` <span class="sub">(${esc(t('you'))})</span>` : ''}</div><div class="sub">${on ? `<span style="color:var(--green);font-weight:700">${esc(t('Online'))}</span>` : esc(t('Offline'))} · ${p.loc ? icon('map-pin', 'sm') + ' ' + esc(fmt.ago(new Date(p.loc.updated_at).getTime())) : esc(t('No location yet'))}</div></div>
+      ${p.user_id === Store.userId ? `<button class="btn-i" data-act="edit-me" style="color:var(--blue2)">${icon('pencil', 'sm')}</button>` : Store.adminCode ? `<button class="btn-i" data-act="kick" data-uid="${p.user_id}" style="color:var(--red)" aria-label="${esc(t('Remove'))}">${icon('x', 'sm')}</button>` : (p.loc ? icon('map-pin', 'sm') : '')}</div>`; }).join('')}</div>
+    <div class="sec-title" id="map-title">${esc(t('Where is everyone?'))}</div>
     <div id="map" class="map tall"></div>
     <div class="card"><label class="row"><span class="grow"><b>${esc(t('Share my location'))}</b><div class="small muted">${esc(t('Your location is shared only while the app is open.'))}</div>${Store.locationError === 'denied' ? `<div class="small" style="color:var(--red)">${esc(t('Location access denied'))}</div>` : ''}</span>
       <input type="checkbox" class="switch" id="share-loc" ${Store.sharing ? 'checked' : ''}></label></div>
-    <div class="list-h">${esc(t('Members'))} · ${people.length}</div>
-    <div class="list">${people.map(p => `<div class="li ${p.loc ? 'tap' : ''}" ${p.loc ? `data-focus-person="${p.user_id}"` : ''}><span class="avatar" style="background:${esc(p.color || '#5b8cff')}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>
-      <div class="grow"><div class="title">${esc(p.name)}${p.user_id === Store.userId ? ` <span class="sub">(${esc(t('you'))})</span>` : ''}</div><div class="sub">${p.loc ? icon('map-pin', 'sm') + ' ' + esc(fmt.ago(new Date(p.loc.updated_at).getTime())) : esc(t('No location yet'))}</div></div>
-      ${p.user_id === Store.userId ? `<button class="btn-i" data-act="edit-me" style="color:var(--blue2)">${icon('pencil', 'sm')}</button>` : ''}</div>`).join('')}</div>
+    <div class="card stack"><div class="small muted">${esc(t('Access code'))}</div><div class="code-box">${esc(g.code)}</div>
+      <div class="small muted">${esc(t('Send this code to friends so they can join the trip.'))}</div>
+      <div class="btn-row"><button class="btn coral" data-act="invite">${icon('share-2', 'sm')} ${esc(t('Invite friends'))}</button><button class="btn ghost" data-act="copy-code">${icon('copy', 'sm')} ${esc(t('Copy'))}</button></div></div>
     <div class="card stack"><h3>${icon('settings')} ${esc(t('Settings'))}</h3>
       <div class="btn-row"><button class="btn ${LANG === 'vi' ? '' : 'ghost'}" data-setlang="vi">Tiếng Việt</button><button class="btn ${LANG === 'en' ? '' : 'ghost'}" data-setlang="en">English</button></div>
-      <button class="btn ghost block" data-act="admin">${icon('star', 'sm')} ${esc(t('Admin: change access code'))}</button>
+      <button class="btn ghost block" data-act="admin">${icon('star', 'sm')} ${esc(Store.adminCode ? t('Admin settings') : t('Admin login'))}</button>
       <div class="small muted">${esc(t('Weather data by Open-Meteo.com'))} · Map © OpenStreetMap</div></div>
     <button class="btn danger block" data-act="fam-leave">${icon('log-out')} ${esc(t('Leave group'))}</button>
   </main>`;
@@ -783,11 +784,11 @@ async function enterGroup(create, nameOrCode, me, btn) {
 // ---------- Quyền admin: đổi mã truy cập ----------
 function adminSheet() {
   const s = openSheet(t('Admin'), `<div class="stack" id="adm">
-    <div class="small muted">${esc(t('Enter the admin name to unlock changing the access code.'))}</div>
-    <label class="field"><span>${esc(t('Admin name'))}</span><input id="adm-name" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
+    <div class="small muted">${esc(t('Enter the admin code to manage the group.'))}</div>
+    <label class="field"><span>${esc(t('Admin code'))}</span><input id="adm-name" class="code-input" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="10"></label>
     <button class="btn block" id="adm-check">${icon('star', 'sm')} ${esc(t('Unlock'))}</button></div>`);
   const name = $('#adm-name', s);
-  setTimeout(() => name.focus(), 50);
+  if (Store.adminCode) { name.value = Store.adminCode; setTimeout(() => $('#adm-check', s).click(), 0); } else setTimeout(() => name.focus(), 50);
   $('#adm-check', s).onclick = async e => {
     const btn = e.currentTarget, admin = name.value.trim();
     if (!admin) return name.focus();
@@ -795,7 +796,8 @@ function adminSheet() {
     btn.disabled = true;
     let ok = false;
     try { ok = await Store.verifyAdmin(admin); } catch (err) { console.error(err); toast(t('Something went wrong')); btn.disabled = false; return; }
-    if (!ok) { btn.disabled = false; name.style.outline = '2px solid var(--red)'; return toast(t('Wrong admin name')); }
+    if (!ok) { btn.disabled = false; Store.adminCode = ''; name.value = ''; name.style.outline = '2px solid var(--red)'; return toast(t('Wrong admin code')); }
+    if (!Store.adminCode) { Store.adminCode = admin; setTimeout(render, 0); }
     $('#adm', s).innerHTML = `<div class="chip light" style="align-self:start">${icon('check', 'sm')} ${esc(t('Admin unlocked'))}</div>
       <label class="field"><span>${esc(t('Group name'))}</span><input id="adm-gname" value="${esc(Store.family.name)}" maxlength="60"></label>
       <button class="btn block" id="adm-rename">${icon('pencil', 'sm')} ${esc(t('Rename group'))}</button>
@@ -820,7 +822,7 @@ function adminSheet() {
       if (!/^\d{4,10}$/.test(c)) { ci.style.borderColor = 'var(--red)'; return toast(t('New access code (4–10 digits)')); }
       ev.currentTarget.disabled = true;
       try { await Store.changeCode(admin, c); closeSheet(); render(); toast(t('Access code changed to %@', c)); }
-      catch (err) { console.error(err); ev.currentTarget.disabled = false; const m = String(err && err.message || ''); toast(m.includes('code_taken') ? t('This code is already used') : m.includes('not_admin') ? t('Wrong admin name') : t('Something went wrong')); }
+      catch (err) { console.error(err); ev.currentTarget.disabled = false; const m = String(err && err.message || ''); toast(m.includes('code_taken') ? t('This code is already used') : m.includes('not_admin') ? t('Wrong admin code') : t('Something went wrong')); }
     };
   };
 }
@@ -952,7 +954,7 @@ function sampleTrip() {
 
 // ---------- Sự kiện ----------
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-act],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person]');
+  const el = e.target.closest('[data-act],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person]');
   if (!el || el.closest('.sheet')) return;
   const trip = route[0] === 'trip' ? Store.get(route[1]) : null;
   const sub = route[2];
@@ -965,6 +967,12 @@ document.addEventListener('click', async e => {
   if (ds.pack) { const i = Store.get(ds.pack); return Store.put('pack', { packed: !i.data.packed }, { id: i.id }); }
   if (ds.visit) { const i = Store.get(ds.visit); return Store.put('place', { visited: !i.data.visited }, { id: i.id }); }
   if (ds.delPlace) { if (el.dataset.armed) Store.remove(ds.delPlace); else { el.dataset.armed = 1; el.style.color = 'var(--red)'; toast(t('Delete') + '?'); } return; }
+  if (ds.person && !e.target.closest('[data-act]')) {
+    const st = keepMaps[location.hash], m = st && st.markers[ds.person];
+    if (!m) return toast(t('%@ has not shared a location yet', memberName(ds.person)));
+    $('#map-title').scrollIntoView({ behavior: 'smooth' });
+    st.map.setView(m.getLatLng(), 15); m.openPopup(); return;
+  }
   if (ds.focus || ds.focusPerson) { const st = keepMaps[location.hash], m = st && st.markers[ds.focus || ds.focusPerson]; if (m) { st.map.setView(m.getLatLng(), 15); m.openPopup(); window.scrollTo({ top: 0, behavior: 'smooth' }); } return; }
   if (ds.viewFlight) return viewFlight(trip, Store.get(ds.viewFlight));
   if (ds.edit) {
@@ -996,6 +1004,11 @@ document.addEventListener('click', async e => {
       return enterGroup(false, code, me, el);
     }
     case 'admin': return adminSheet();
+    case 'kick': {
+      if (!el.dataset.armed) { el.dataset.armed = 1; el.innerHTML = `<b style="font-size:13px">${esc(t('Remove?'))}</b>`; toast(t('Tap again to remove %@ from the group', memberName(el.dataset.uid))); return; }
+      try { await Store.removeMember(el.dataset.uid); toast(t('Removed')); } catch (err) { toast(t('Something went wrong') + ' — ' + String(err && err.message || '').slice(0, 100)); }
+      return render();
+    }
     case 'resync': toast(t('Syncing…')); await Store.sync(); render(); toast(Store.status === 'synced' ? t('Synced') : (Store.lastError || t('Something went wrong'))); return;
     case 'fam-leave':
       if (el.dataset.armed) { Store.setSharing(false); await Store.leaveFamily(); go('#/'); render(); }
@@ -1010,7 +1023,10 @@ window.addEventListener('hashchange', () => { selDay = null; closeSheet(); windo
 // ---------- Khởi động ----------
 (async () => {
   setLang(LANG);
-  Store.on(() => { if (!sheetEl) queueRender(); else Store._dirty = true; });
+  Store.on(() => {
+    if (Store.kicked) { Store.kicked = false; toast(t('You were removed from the group by the admin')); }
+    if (!sheetEl) queueRender(); else Store._dirty = true;
+  });
   const obs = new MutationObserver(() => { if (!sheetEl && Store._dirty) { Store._dirty = false; queueRender(); } });
   obs.observe(document.body, { childList: true });
   await Store.init();
@@ -1018,6 +1034,7 @@ window.addEventListener('hashchange', () => { selDay = null; closeSheet(); windo
   if (!Store.family) Install.show();
   if (Store.sharing && Store.family) Store.startLocation();
   document.addEventListener('visibilitychange', () => {
+    Store.setPresence(document.visibilityState === 'visible');
     if (document.visibilityState === 'visible') { Store.sync(); if (Store.sharing && Store.family) { Store.startLocation(); Store._lastSent = 0; } }
     else Store.stopLocation();
   });
