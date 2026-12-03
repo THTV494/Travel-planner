@@ -57,7 +57,7 @@ const Install = (() => {
         phoneBar(true)],
       [L('Chọn “Thêm vào MH chính”', 'Choose “Add to Home Screen”'),
         L('Kéo xuống nếu chưa thấy. Máy để tiếng Anh thì là <b>Add to Home Screen</b>.', 'Scroll down if you don\'t see it.'), menuMock()],
-      [L('Bấm “Thêm”', 'Tap “Add”'), L('Biểu tượng Travel Planner sẽ có trên màn hình chính. Từ nay mở app từ biểu tượng đó.', 'The Travel Planner icon will appear on your home screen. Open the app from there from now on.'), addMock],
+      [L('Bấm “Thêm”', 'Tap “Add”'), L('Biểu tượng Travel Planner sẽ có trên màn hình chính. Từ nay mở app từ biểu tượng đó.', 'The Travel Planner icon will appear on your home screen. Open the app from there from now on.'), addMock()],
     ];
   }
 
