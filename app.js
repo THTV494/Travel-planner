@@ -181,6 +181,8 @@ function render() {
   const holder = document.getElementById('map');
   if (holder && oldMap && keepMaps[key] && oldMap !== holder) holder.replaceWith(oldMap);
   for (const k of Object.keys(keepMaps)) if (k !== key) { keepMaps[k].remove(); delete keepMaps[k]; }
+  document.body.classList.toggle('on-home', !!Store.family && !a);
+  document.body.classList.toggle('on-trip', !!Store.family && a === 'trip' && !sub);
   if (view.mount) view.mount();
   tickCountdowns();
 }
@@ -218,51 +220,45 @@ function tickCountdowns() {
 setInterval(tickCountdowns, 1000);
 
 // ---------- Trang chủ ----------
+function startsIn(trip) {
+  const s = parseD(trip.data.start), n = s ? dayDiff(new Date(), s) : 0;
+  if (tripPast(trip)) return t('Trip completed');
+  if (tripOngoing(trip)) return t('Trip in progress');
+  return n === 0 ? t('Starts today') : n === 1 ? t('Starts tomorrow') : t('Starts in %d days', n);
+}
+const shortRange = d => { const o = { day: 'numeric', month: 'short' }, a = parseD(d.start), b = parseD(d.end); return a ? `${a.toLocaleDateString(LOCALE(), o)} → ${(b || a).toLocaleDateString(LOCALE(), o)}` : ''; };
+let homeYear = null;
 function Home() {
-  const trips = Store.list('trip').sort((a, b) => (a.data.start || '').localeCompare(b.data.start || ''));
+  const all = Store.list('trip').sort((a, b) => (a.data.start || '').localeCompare(b.data.start || ''));
+  const years = [...new Set(all.map(x => (x.data.start || '').slice(0, 4)).filter(Boolean))].sort();
+  if (homeYear && !years.includes(homeYear)) homeYear = null;
+  const trips = homeYear ? all.filter(x => (x.data.start || '').startsWith(homeYear)) : all;
   const upcoming = trips.filter(x => !tripPast(x));
   const past = trips.filter(tripPast).reverse();
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const next = upcoming[0];
+  const sec = (title, list) => list.length ? `<div class="hs-sec"><span>${esc(title)}</span><i></i></div>${list.map((x, i) => tripCard(x, i === 0 && title === t('Upcoming'))).join('')}` : '';
   const html = `
-  <section class="hero">
-    <div class="hero-top">
-      <div class="brand">${icon('plane-takeoff')} Travel Planner</div>
-      ${syncPill()}
-      <button class="pill" data-act="lang">${icon('globe', 'sm')} ${LANG.toUpperCase()}</button>
+  <div class="home-pills">${syncPill()}<button class="pill" data-act="lang">${icon('globe', 'sm')} ${LANG.toUpperCase()}</button></div>
+  <section class="home-sheet" id="hs">
+    <div class="hs-top"><div class="hs-grip"><i></i></div>
+      <div class="hs-head">${duckRig('home-duck')}<h2>${esc(t('My Trips'))}</h2></div>
+      ${years.length > 1 ? `<div class="hs-years">${years.map(y => `<button type="button" class="${homeYear === y ? 'on' : ''}" data-year="${y}">${y}</button>`).join('')}</div>` : years.length ? `<div class="hs-years"><button type="button" class="on">${years[0]}</button></div>` : ''}
     </div>
-    <img src="mascot.png" alt="" class="home-duck">
-    <h2>${esc(t('My Trips'))}</h2>
-  </section>
-  <main class="wrap lift stack">
-    ${!trips.length ? `<div class="card">${empty('plane', t('No trips yet'), t('Tap + to create your first trip.'))}
+    <div class="hs-body">
+      ${!all.length ? `<div class="card">${empty('plane', t('No trips yet'), t('Tap + to create your first trip.'))}
         <div class="stack"><button class="btn coral block" data-act="new-trip">${icon('plus')} ${esc(t('New trip'))}</button></div></div>` : ''}
-    ${next ? featured(next) : ''}
-    ${upcoming.length > 1 ? `<div class="sec-title">${esc(t('Upcoming'))}</div>${upcoming.slice(1).map(tripRow).join('')}` : ''}
-    ${past.length ? `<div class="sec-title">${esc(t('Past trips'))}</div>${past.map(tripRow).join('')}` : ''}
-  </main>
+      ${sec(t('Upcoming'), upcoming)}${sec(t('Past trips'), past)}
+    </div>
+  </section>
   <button class="fab" data-act="new-trip" aria-label="${esc(t('New trip'))}">${icon('plus')}</button>`;
-  return { html };
+  return { html, mount: () => { homeSheet(); Globe.ensure(); Globe.pins(all); ensureBg(all); } };
 }
-function featured(trip) {
+function tripCard(trip, withCd) {
   const d = trip.data;
-  return `<article class="card flush tap" data-go="#/trip/${trip.id}">
-    <div class="cover" style="${coverStyle(d.destination || d.name)}"><span class="art">${icon(coverArt(d.destination || d.name))}</span>
-      <div><span class="chip">${icon('sparkles', 'sm')} ${esc(tripOngoing(trip) ? t('Ongoing') : t('Next trip'))}</span>
-      <h3>${esc(d.name)}</h3><div class="small">${icon('map-pin', 'sm')} ${esc(d.destination || '')}</div></div></div>
-    <div style="padding:14px 16px 16px" class="stack">
-      <div class="row small muted"><span class="grow">${icon('calendar', 'sm')} ${esc(fmt.day(parseD(d.start)))} – ${esc(fmt.day(parseD(d.end)))}</span><span>${t('%d days', tripDays(trip).length)}</span></div>
-      ${countdownHTML(trip)}
-    </div></article>`;
-}
-function tripRow(trip) {
-  const d = trip.data, s = parseD(d.start);
-  const n = s ? dayDiff(new Date(), s) : 0;
-  return `<div class="card row tap" data-go="#/trip/${trip.id}" style="padding:12px">
-    <div class="thumb" style="${coverStyle(d.destination || d.name)}">${icon(coverArt(d.destination || d.name), 'lg')}</div>
-    <div class="grow"><div class="title" style="font-weight:600">${esc(d.name)}</div>
-    <div class="small muted">${esc(d.destination || '')}</div><div class="small muted">${esc(fmt.day(s))} – ${esc(fmt.day(parseD(d.end)))}</div></div>
-    ${!tripPast(trip) && n > 0 ? `<span class="chip light nowrap">${esc(t('in %d days', n))}</span>` : ''}${icon('chevron-right', 'sm')}</div>`;
+  return `<article class="tcard tap" data-go="#/trip/${trip.id}">
+    <div class="tc-img" style="${esc(tripBg(trip))}"></div><div class="tc-shade"></div>
+    <div class="tc-txt"><h3>${esc(d.name)}</h3><div>${esc(shortRange(d))}</div><div class="tc-sub">${esc(startsIn(trip))}${d.destination ? ` · ${esc(Photos.place(d.destination))}` : ''}</div></div>
+    ${withCd && !tripPast(trip) ? `<div class="tc-cd">${countdownHTML(trip)}</div>` : ''}
+  </article>`;
 }
 
 // ---------- Chi tiết chuyến đi ----------
@@ -279,16 +275,17 @@ function TripView(trip) {
     ['hotels', 'Hotels', 'bed-double', `${Store.list('hotel', id).length} ${t('bookings')}`, '#0891b2'],
   ];
   const nextUp = items.filter(i => !i.data.done && parseD(i.data.start) >= sod(new Date())).sort((a, b) => a.data.start.localeCompare(b.data.start)).slice(0, 3);
-  const th = tripTheme(trip);
-  const html = `${bar(d.name, `<button class="btn-i" data-act="edit-trip" aria-label="${esc(t('Edit'))}">${icon('pencil')}</button>`)}
-  <section class="hero compact on-blue trip-hero">
-    ${th.art}
-    ${th.vi ? `<div class="vibe">${icon(th.icon, 'sm')} ${esc(LANG === 'vi' ? th.vi : th.en)}</div>` : ''}
-    <div class="small">${icon('map-pin', 'sm')} ${esc(d.destination || '')}</div>
-    <h2>${esc(d.name)}</h2>
-    <div class="chips"><span class="chip">${icon('calendar', 'sm')} ${esc(fmt.day(parseD(d.start)))} – ${esc(fmt.day(parseD(d.end)))}</span><span class="chip">${t('%d days', tripDays(trip).length)}</span>${d.createdBy ? `<span class="chip">${esc(t('Created by %@', d.createdBy))}</span>` : ''}</div>
-    <div style="margin-top:14px">${countdownHTML(trip)}</div>
+  const html = `<section class="th">
+    <div class="th-bg" style="${esc(tripBg(trip))}"></div><div class="th-shade"></div>
+    <div class="th-top"><button class="glass-i" data-act="back" aria-label="Back">${icon('chevron-left')}</button><span class="grow"></span><button class="glass-i" data-act="trip-menu" aria-label="${esc(t('More'))}">${icon('ellipsis')}</button></div>
+    <div class="th-txt"><h2>${esc(d.name)}</h2>
+      <div class="th-sub">${esc(startsIn(trip))} • ${esc(t('%d-day trip', tripDays(trip).length))}</div>
+      <div class="th-range">${esc(shortRange(d))}</div>
+      ${d.destination ? `<div class="th-dest">${icon('map-pin', 'sm')} ${esc(d.destination)}</div>` : ''}
+      ${d.createdBy ? `<div class="th-by">${esc(t('Created by %@', d.createdBy))}${d.bg && d.bg.credit ? ` · 📷 ${esc(d.bg.credit)}` : ''}</div>` : ''}
+    </div>
   </section>
+  <div class="wrap th-cd"><div class="card">${countdownHTML(trip)}</div></div>
   <main class="wrap stack">
     <div class="grid2">${tiles.map(([k, n, ic, sub, c]) => `<div class="tile" data-go="#/trip/${id}/${k}">
       <span class="badge" style="color:${c};background:color-mix(in srgb,${c} 13%,transparent)">${icon(ic)}</span>
@@ -296,9 +293,8 @@ function TripView(trip) {
     ${nextUp.length ? `<div class="card"><h3>${icon('clock')} ${esc(t('Upcoming'))}</h3><div class="stack">${nextUp.map(i => `<div class="row"><span class="badge sm">${icon(catIcon('activity', i.data.cat), 'sm')}</span><div><div style="font-weight:600">${esc(i.data.title)}</div><div class="small muted">${esc(fmt.dt(parseD(i.data.start)))}</div></div></div>`).join('')}</div></div>` : ''}
     <div class="card" id="wx">${weatherHTML(trip, null)}</div>
     ${d.notes ? `<div class="card"><h3>${icon('file-text')} ${esc(t('Notes'))}</h3><div style="white-space:pre-wrap">${esc(d.notes)}</div></div>` : ''}
-    <button class="btn danger block" data-act="del-trip">${icon('trash-2')} ${esc(t('Delete'))}</button>
   </main>`;
-  return { html, mount: () => loadWeather(trip) };
+  return { html, mount: () => { loadWeather(trip); ensureBg([trip]); } };
 }
 
 // ---------- Thời tiết ----------
@@ -651,7 +647,7 @@ function Flights(trip) {
   const up = list.filter(f => { const a = parseD(f.data.arr || f.data.dep); return !a || a >= new Date(); });
   const past = list.filter(f => !up.includes(f));
   return { html: `${bar(t('Flights'), addBtn('add-flight'))}
-  <section class="fl-hero"><img src="mascot.png" alt="" class="fl-duck"><div><div class="fl-hero-t">${esc(t('%d flights', list.length))}</div><div class="fl-hero-s">${esc(t('%d with you on board', mine.length))}</div></div></section>
+  <section class="fl-hero">${duckRig('fl-duck')}<div><div class="fl-hero-t">${esc(t('%d flights', list.length))}</div><div class="fl-hero-s">${esc(t('%d with you on board', mine.length))}</div></div></section>
   <main class="wrap stack fl-wrap">
     <div class="fl-actions"><button class="fl-big" data-act="add-flight">${icon('plane')}<b>${esc(t('Add flight'))}</b><small>${esc(t('Snap your ticket'))}</small></button></div>
     ${up.length ? `<div class="sec-title">${esc(t('Upcoming flights'))}</div>${up.map(flightCard).join('')}` : ''}
@@ -752,31 +748,6 @@ function hotelForm(trip, item) {
 }
 
 // ---------- Chuyến đi: tạo / sửa ----------
-function tripForm(trip) {
-  const d = trip ? trip.data : {};
-  const today = new Date();
-  openForm({
-    title: trip ? t('Edit trip') : t('New trip'),
-    values: { name: d.name, dest: { text: d.destination || '', lat: d.lat, lon: d.lon }, start: d.start || isoDate(addDays(today, 14)), end: d.end || isoDate(addDays(today, 18)), notes: d.notes },
-    fields: [
-      { k: 'name', l: 'Trip name', req: true }, { k: 'dest', l: 'Destination', type: 'place' },
-      { row: [{ k: 'start', l: 'Start date', type: 'date' }, { k: 'end', l: 'End date', type: 'date' }] },
-      { k: 'notes', l: 'Notes', type: 'textarea' },
-    ],
-    onSave: async v => {
-      const { dest, ...rest } = v;
-      if (rest.end < rest.start) rest.end = rest.start;
-      let lat = dest.lat, lon = dest.lon;
-      if (dest.text && (lat == null || dest.text !== d.destination && dest.lat === d.lat)) {
-        try { const r = (await searchPlaces(dest.text))[0]; if (r) { lat = r.lat; lon = r.lon; } } catch {}
-      }
-      if (!dest.text) { lat = null; lon = null; }
-      const saved = Store.put('trip', { ...rest, currency: 'USD', destination: dest.text, lat: lat ?? null, lon: lon ?? null }, { id: trip && trip.id, tripId: null });
-      if (!trip) go('#/trip/' + saved.id);
-    },
-  });
-}
-
 
 // ---------- Màn hình chào: cần mã nhóm ----------
 const HELLO_ART = `<svg class="hello-art" viewBox="0 0 360 200" aria-hidden="true">
@@ -798,7 +769,7 @@ const biText = (vi, en) => LANG === 'vi' ? vi : en;
 function Gate() {
   const code = Install.pendingCode();
   const html = `<section class="hello">
-    <img src="mascot.png" alt="" class="hello-duck">
+    ${duckRig('hello-duck')}
     <div class="kicker">${icon('plane-takeoff', 'sm')} Travel Planner</div>
     <h1 id="g-name">${esc(groupName())}</h1>
     <p>${bi('Cùng nhau lên kế hoạch cho chuyến đi', 'Plan the trip together')}</p>
@@ -1054,11 +1025,12 @@ function sampleTrip() {
 // ---------- Sự kiện ----------
 document.addEventListener('click', async e => {
   if (e.target.closest('a[href]')) return;
-  const el = e.target.closest('[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person]');
+  const el = e.target.closest('[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person],[data-year]');
   if (!el || el.closest('.sheet')) return;
   const trip = route[0] === 'trip' ? Store.get(route[1]) : null;
   const sub = route[2];
   const ds = el.dataset;
+  if (ds.year) { homeYear = homeYear === ds.year ? null : ds.year; return render(); }
   if (ds.go) return go(ds.go);
   if (ds.setlang) { setLang(ds.setlang); return render(); }
   if (ds.day !== undefined) { selDay = ds.day || null; return render(); }
@@ -1087,6 +1059,7 @@ document.addEventListener('click', async e => {
     case 'family': return go('#/group');
     case 'new-trip': return tripForm(null);
     case 'edit-trip': return tripForm(trip);
+    case 'trip-menu': return tripMenu(trip);
     case 'del-trip': if (el.dataset.armed) { Store.remove(trip.id); go('#/'); } else { el.dataset.armed = 1; el.style.background = 'var(--red)'; el.style.color = '#fff'; el.innerHTML = `${icon('trash-2')} ${esc(t('Delete this trip?'))}`; toast(t('All plans, tickets and expenses of this trip will be deleted.')); } return;
     case 'sample': return sampleTrip();
     case 'wx-refresh': return loadWeather(trip, true);

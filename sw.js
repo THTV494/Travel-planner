@@ -1,7 +1,7 @@
 // Lưu sẵn app để mở được khi không có mạng
-const VERSION = 'ht-v15';
-const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'icons.js', 'i18n.js', 'store.js', 'install.js', 'ticket.js', 'mascot.png', 'app.js',
-  'vendor/supabase.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon.svg'];
+const VERSION = 'ht-v17';
+const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'icons.js', 'i18n.js', 'store.js', 'install.js', 'ticket.js', 'mascot.png', 'look.js', 'app.js', 'duck-head.png', 'duck-body.png', 'duck-beak.png',
+  'vendor/supabase.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   // Ô bản đồ: lấy từ bộ nhớ nếu có, lưu lại những ô đã xem
-  if ((url.hostname.endsWith('tile.openstreetmap.org') || url.hostname.endsWith('basemaps.cartocdn.com'))) {
+  if ((url.hostname.endsWith('tile.openstreetmap.org') || url.hostname.endsWith('basemaps.cartocdn.com') || url.hostname === 'server.arcgisonline.com' || url.hostname === 'upload.wikimedia.org')) {
     e.respondWith(caches.open('ht-tiles').then(async c => {
       const hit = await c.match(e.request);
       if (hit) return hit;
