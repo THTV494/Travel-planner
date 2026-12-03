@@ -1,5 +1,5 @@
 // Lưu sẵn app để mở được khi không có mạng
-const VERSION = 'ht-v26';
+const VERSION = 'ht-v27';
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'icons.js', 'i18n.js', 'store.js', 'install.js', 'ticket.js', 'mascot.png', 'look.js', 'app.js', 'duck-head.png', 'duck-torso.png', 'duck-armL.png', 'duck-armR.png', 'duck-beak.png',
   'vendor/supabase.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon.svg'];
 self.addEventListener('install', e => {

@@ -458,6 +458,25 @@ const Weather = {
 };
 
 // ---- Tìm địa điểm (OpenStreetMap Nominatim, cần mạng) ----
+// Tìm địa điểm cả tên chỗ (khách sạn, cabin…) lẫn địa chỉ: Photon trước, Nominatim sau
+async function searchAny(q) {
+  const out = [];
+  try {
+    const j = await (await fetch('https://photon.komoot.io/api/?limit=6&q=' + encodeURIComponent(q))).json();
+    for (const f of j.features || []) {
+      const p = f.properties || {}, [lon, lat] = f.geometry.coordinates;
+      const city = p.city || p.town || p.village || p.district || p.county || '';
+      const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+      const name = p.name || street || city;
+      const address = [p.name && street ? street : '', city !== name ? city : '', p.state, p.country].filter(Boolean).join(', ');
+      out.push({ name, address, lat, lon, city, state: p.state || p.country || '' });
+    }
+  } catch {}
+  try { for (const r of await searchPlaces(q)) out.push(r); } catch {}
+  const seen = new Set();
+  return out.filter(r => { const k = r.lat.toFixed(3) + ',' + r.lon.toFixed(3); return !seen.has(k) && seen.add(k); }).slice(0, 6);
+}
+
 async function searchPlaces(q, near) {
   let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&q=' + encodeURIComponent(q) +
     '&accept-language=' + (LANG === 'vi' ? 'vi,en' : 'en');

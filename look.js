@@ -67,6 +67,11 @@ const Photos = {
     return (this.mem[k] = title);
   },
   async lead(q) {
+    const parts = String(q || '').split(',').map(x => x.trim()).filter(Boolean);
+    const r = await this.leadOne(parts[0]);
+    return r || (parts[1] ? this.leadOne(parts[1]) : null);
+  },
+  async leadOne(q) {
     q = this.place(q); if (!q) return null;
     const k = 'lead:' + q.toLowerCase(); if (k in this.mem) return this.mem[k];
     try {
@@ -113,7 +118,7 @@ async function ensureBg(trips) {
     const d = trip.data;
     if (d.bg || bgTried.has(trip.id) || !(d.destination || d.name)) continue;
     bgTried.add(trip.id);
-    const r = await Photos.lead(d.destination || d.name);
+    const r = await Photos.lead(d.city || d.destination || d.name);
     const cur = Store.get(trip.id);
     if (r && cur && !cur.data.bg) Store.put('trip', { ...cur.data, bg: r }, { id: trip.id, tripId: null });
   }
@@ -223,7 +228,7 @@ function tripForm(trip) {
   const d = trip ? trip.data : {};
   const st = {
     start: d.start || isoDate(addDays(new Date(), 14)), end: d.end || isoDate(addDays(new Date(), 17)),
-    bg: d.bg || null, auto: !d.bg, lat: d.lat, lon: d.lon,
+    bg: d.bg || null, auto: !d.bg, lat: d.lat, lon: d.lon, photoQ: d.city || null,
   };
   closeSheet();
   sheetEl = document.createElement('div');
@@ -234,6 +239,7 @@ function tripForm(trip) {
     <div class="te-body">
       <input class="te-name" value="${esc(d.name || '')}" placeholder="${esc(t('Trip name'))}" autocomplete="off" enterkeyhint="next">
       <label class="te-dest">${icon('map-pin', 'sm')}<input value="${esc(d.destination || '')}" placeholder="${esc(t('Where to? (e.g. Seattle)'))}" autocomplete="off" enterkeyhint="done"></label>
+      <div class="te-sug" hidden></div>
       <div class="te-days"></div><div class="te-range"></div>
       <div class="te-acts"><button type="button" data-dates>${icon('calendar-range')}<span>${esc(t('Change dates'))}</span></button><i></i><button type="button" data-bg>${icon('image')}<span>${esc(t('Background'))}</span></button></div>
       <textarea class="te-notes" rows="2" placeholder="${esc(t('Notes (optional)'))}">${esc(d.notes || '')}</textarea>
@@ -243,7 +249,7 @@ function tripForm(trip) {
   document.body.style.overflow = 'hidden';
   const s = sheetEl;
   const nameI = $('.te-name', s), destI = $('.te-dest input', s);
-  const seed = () => destI.value.trim() || nameI.value.trim();
+  const seed = () => st.photoQ || destI.value.trim() || nameI.value.trim();
   const long = x => parseD(x).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short', year: 'numeric' });
   const paint = () => {
     $('.te-bg', s).setAttribute('style', bgCSS(st.bg, seed()));
@@ -263,7 +269,29 @@ function tripForm(trip) {
       if (r && st.auto && seed() === q && sheetEl === s) { st.bg = r; paint(); }
     }, 650);
   };
-  destI.addEventListener('input', () => { st.lat = st.lon = null; lookup(); });
+  const sug = $('.te-sug', s);
+  let sTimer = null, sRes = [];
+  const suggest = () => {
+    clearTimeout(sTimer);
+    const q = destI.value.trim();
+    if (q.length < 3) { sug.hidden = true; return; }
+    sTimer = setTimeout(async () => {
+      try { sRes = await searchAny(q); } catch { sRes = []; }
+      if (destI.value.trim() !== q) return;
+      sug.innerHTML = sRes.map((r, i) => `<button type="button" data-sug="${i}">${icon('map-pin', 'sm')}<span><b>${esc(r.name)}</b><small>${esc(r.address)}</small></span></button>`).join('');
+      sug.hidden = !sRes.length;
+    }, 600);
+  };
+  sug.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-sug]'); if (!b) return;
+    const r = sRes[+b.dataset.sug];
+    destI.value = r.name;
+    st.lat = r.lat; st.lon = r.lon; st.city = r.city || '';
+    st.photoQ = r.city ? `${r.city}${r.state ? ', ' + r.state : ''}` : (r.state || r.name);
+    sug.hidden = true; destI.blur();
+    lookup();
+  });
+  destI.addEventListener('input', () => { st.lat = st.lon = null; st.photoQ = null; lookup(); suggest(); });
   nameI.addEventListener('input', () => { if (!destI.value.trim()) lookup(); });
   nameI.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); destI.focus(); } });
   destI.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); destI.blur(); } });
@@ -281,7 +309,7 @@ function tripForm(trip) {
       if (dest && lat == null) { try { const r = (await searchPlaces(dest))[0]; if (r) { lat = r.lat; lon = r.lon; } } catch {} }
       if (!dest) { lat = null; lon = null; }
       if (st.auto && !st.bg && seed()) { try { st.bg = await Photos.lead(seed()); } catch {} }
-      const saved = Store.put('trip', { ...d, name, destination: dest, start: st.start, end: st.end, notes: $('.te-notes', s).value.trim(), currency: 'USD', lat: lat ?? null, lon: lon ?? null, bg: st.bg || null }, { id: trip && trip.id, tripId: null });
+      const saved = Store.put('trip', { ...d, name, destination: dest, start: st.start, end: st.end, notes: $('.te-notes', s).value.trim(), currency: 'USD', lat: lat ?? null, lon: lon ?? null, city: st.photoQ || d.city || null, bg: st.bg || null }, { id: trip && trip.id, tripId: null });
       closeSheet();
       if (!trip) go('#/trip/' + saved.id);
     }
