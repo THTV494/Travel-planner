@@ -170,7 +170,7 @@ function render() {
   else if (a === 'trip') {
     const trip = Store.get(id);
     if (!trip) { go('#/'); return; }
-    view = ({ undefined: TripView, itinerary: Itinerary, map: PlacesMap, budget: Budget, packing: Packing, flights: Flights, hotels: Hotels }[sub] || TripView)(trip);
+    view = ({ undefined: TripView, itinerary: Itinerary, map: PlacesMap, budget: Budget, packing: Packing, flights: Flights, hotels: Hotels, cars: Cars }[sub] || TripView)(trip);
   } else if (a === 'group' || a === 'family') view = Group();
   else view = Home();
 
@@ -273,6 +273,7 @@ function TripView(trip) {
     ['packing', 'Packing list', 'list-checks', `${packs.filter(p => p.data.packed).length}/${packs.length} ${t('packed')}`, '#8b5cf6'],
     ['flights', 'Flights', 'plane', `${Store.list('flight', id).length} ${t('tickets')}`, '#0a3d91'],
     ['hotels', 'Hotels', 'bed-double', `${Store.list('hotel', id).length} ${t('bookings')}`, '#0891b2'],
+    ['cars', 'Car rental', 'car', `${Store.list('car', id).length} ${t('bookings')}`, '#d97706'],
   ];
   const nextUp = items.filter(i => !i.data.done && parseD(i.data.start) >= sod(new Date())).sort((a, b) => a.data.start.localeCompare(b.data.start)).slice(0, 3);
   const html = `<section class="th">
@@ -675,21 +676,36 @@ function flightForm(trip, item) {
     onDelete: item && (() => Store.remove(item.id)),
   });
 }
+const sameFlight = (trip, f) => Store.list('flight', trip.id).find(x => (x.data.dep || '').slice(0, 10) === (f.dep || '').slice(0, 10) && x.data.from === f.from && x.data.to === f.to);
 async function readTicket(file, s, trip) {
   const prev = $('#f_photo_prev', s);
+  prev.querySelectorAll('.ocr-status').forEach(x => x.remove());
   const st = document.createElement('div');
   st.className = 'ocr-status'; st.innerHTML = `<span class="spin"></span> ${esc(t('Reading your ticket…'))}`;
   prev.appendChild(st);
-  // Đưa ô ảnh lên đầu form để người dùng thấy ngay
   try {
     const yr = (trip.data.start || '').slice(0, 4);
-    const r = await Ticket.read(file, yr ? +yr : undefined);
+    const all = await Ticket.read(file, yr ? +yr : undefined);
+    const r = all[0] || {};
     const filled = [];
-    for (const [k, v] of Object.entries(r)) {
-      const el = $('#f_' + k, s); if (!el || !v) continue;
-      if (k === 'dep' || k === 'arr' || !el.value.trim()) { el.value = v; el.classList.add('ocr-filled'); filled.push(k); }
+    for (const k of ['airline', 'number', 'from', 'to', 'fromCity', 'toCity', 'dep', 'arr', 'booking', 'seat', 'terminal', 'gate']) {
+      const el = $('#f_' + k, s); if (!el) continue;
+      el.value = r[k] || (['dep', 'arr'].includes(k) ? el.value : '');
+      el.classList.toggle('ocr-filled', !!r[k]);
+      if (r[k]) filled.push(k);
     }
-    st.innerHTML = filled.length ? `${icon('check', 'sm')} ${esc(t('Filled %d fields from the ticket. Please check them.', filled.length))}` : `${esc(t('Could not read the ticket. Please type the details.'))}`;
+    const more = all.slice(1);
+    const label = f => `${f.number || f.airline || ''} ${f.from || ''}→${f.to || ''} · ${fmt.dt(parseD(f.dep))}`;
+    st.innerHTML = (filled.length ? `${icon('check', 'sm')} ${esc(t('Filled %d fields from the ticket. Please check them.', filled.length))}` : esc(t('Could not read the ticket. Please type the details.')))
+      + more.map((f, k) => sameFlight(trip, f)
+        ? `<div class="ocr-more">${icon('check', 'sm')} ${esc(t('Also on this ticket (already added)'))}: <b>${esc(label(f))}</b></div>`
+        : `<div class="ocr-more">${esc(t('Also on this ticket'))}: <b>${esc(label(f))}</b> <button type="button" class="btn coral" data-more="${k}">${icon('plus', 'sm')} ${esc(t('Add this flight too'))}</button></div>`).join('');
+    st.querySelectorAll('[data-more]').forEach(b => b.onclick = () => {
+      const f = more[+b.dataset.more];
+      const who = [...s.querySelectorAll('#f_who input:checked')].map(i => i.value);
+      Store.put('flight', { ...f, who }, { tripId: trip.id });
+      b.outerHTML = `<span style="color:var(--green)">${icon('check', 'sm')} ${esc(t('Added'))}</span>`;
+    });
     if (filled.length) $('.sheet', document.body)?.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) {
     console.warn(err);
@@ -745,6 +761,71 @@ function hotelForm(trip, item) {
     },
     onDelete: item && (() => Store.remove(item.id)),
   });
+}
+
+function Cars(trip) {
+  const list = Store.list('car', trip.id).sort((a, b) => (a.data.pickupAt || '').localeCompare(b.data.pickupAt || ''));
+  const dir = addr => addr ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${encodeURIComponent(addr)}">${icon('navigation', 'sm')} ${esc(t('Directions'))}</a>` : '';
+  const card = c => { const d = c.data, pu = parseD(d.pickupAt), dr = parseD(d.dropoffAt);
+    const days = pu && dr ? Math.max(1, Math.ceil((dr - pu) / 864e5)) : 0;
+    return `<article class="card flush">
+      <div class="cover tap" data-edit="${c.id}" style="${d.photo ? `background:url('${esc(d.photo)}') center/cover` : coverStyle((d.company || '') + 'car')}">${d.photo ? '' : `<span class="art">${icon('car')}</span>`}<div><h3>${esc(d.company || t('Car rental'))}</h3>${d.car ? `<div class="small">${esc(d.car)}</div>` : ''}</div></div>
+      <div style="padding:14px" class="stack">
+        <div class="row"><div class="grow"><div class="small muted">${esc(t('Pick-up'))}</div><b>${esc(fmt.day(pu))}</b><div class="small muted">${esc(fmt.time(pu))}</div></div>
+          <div style="text-align:center;color:var(--blue2)">${icon('car')}<div class="small muted">${days ? esc(t('%d days', days)) : ''}</div></div>
+          <div class="grow" style="text-align:right"><div class="small muted">${esc(t('Drop-off'))}</div><b>${esc(fmt.day(dr))}</b><div class="small muted">${esc(fmt.time(dr))}</div></div></div>
+        ${d.pickup ? `<div class="small">${icon('map-pin', 'sm')} <b>${esc(t('Pick-up'))}:</b> ${esc(d.pickup)}</div>` : ''}
+        ${d.dropoff && d.dropoff !== d.pickup ? `<div class="small">${icon('map-pin', 'sm')} <b>${esc(t('Drop-off'))}:</b> ${esc(d.dropoff)}</div>` : ''}
+        <div class="row">${d.code ? `<div class="grow"><div class="small muted">${esc(t('Confirmation code'))}</div><b style="font-family:ui-monospace,monospace">${esc(d.code)}</b></div>` : '<span class="grow"></span>'}${+d.price ? `<b style="color:var(--blue)">${esc(fmt.money(+d.price))}</b>` : ''}</div>
+        ${d.driver ? `<div class="small muted">${icon('users', 'sm')} ${esc(t('Driver'))}: <b>${esc(d.driver)}</b></div>` : ''}
+        ${(d.who || []).length ? `<div class="row" style="gap:4px">${d.who.map(id => avatar(id, 'sm')).join('')}</div>` : ''}
+        <div class="btn-row">${dir(d.pickup)}${d.phone ? `<a class="btn ghost" href="tel:${esc(d.phone.replace(/[^\d+]/g, ''))}">${icon('phone', 'sm')} ${esc(d.phone)}</a>` : ''}</div>
+      </div></article>`; };
+  return { html: `${bar(t('Car rental'), addBtn('add-car'))}<main class="wrap stack">${list.map(card).join('') || `<div class="card">${empty('car', t('No car rentals yet'), t('Snap your rental confirmation – details fill in by themselves.'))}<button class="btn coral block" data-act="add-car">${icon('plus')} ${esc(t('Add car rental'))}</button></div>`}</main>` };
+}
+function carForm(trip, item) {
+  const d = item ? item.data : {};
+  const s0 = trip.data.start || isoDate(new Date()), e0 = trip.data.end || s0;
+  openForm({
+    title: item ? t('Edit car rental') : t('Add car rental'),
+    values: { ...d, pickupAt: d.pickupAt || `${s0}T10:00`, dropoffAt: d.dropoffAt || `${e0}T10:00`, who: Array.isArray(d.who) ? d.who : (item ? [] : [Store.userId]), addExpense: !item },
+    fields: [
+      { k: 'photo', l: 'Booking photo', label2: t('Confirmation photo – auto-fills the details below'), type: 'image', onImage: (file, s) => readCarPhoto(file, s, trip) },
+      { row: [{ k: 'company', l: 'Company', req: true }, { k: 'code', l: 'Confirmation code', up: true }] },
+      { k: 'car', l: 'Car' },
+      { k: 'pickup', l: 'Pick-up address' }, { k: 'pickupAt', l: 'Pick-up time', type: 'datetime-local' },
+      { k: 'dropoff', l: 'Drop-off address' }, { k: 'dropoffAt', l: 'Drop-off time', type: 'datetime-local' },
+      { row: [{ k: 'driver', l: 'Driver' }, { k: 'phone', l: 'Phone', type: 'tel' }] },
+      { k: 'price', l: `${t('Price')} (USD)`, type: 'number' },
+      ...(item ? [] : [{ k: 'addExpense', l: 'Add to expenses', type: 'check' }]),
+      { k: 'who', l: 'Who is riding', type: 'people' }, { k: 'notes', l: 'Notes', type: 'textarea' },
+    ],
+    onSave: v => {
+      const { addExpense, ...data } = v;
+      data.price = +data.price || 0;
+      if (!data.dropoff) data.dropoff = data.pickup;
+      Store.put('car', data, { id: item && item.id, tripId: trip.id });
+      if (addExpense && data.price > 0) Store.put('expense', { title: `${data.company} – ${t('Car rental')}`, amount: data.price, cat: 'transport', date: (data.pickupAt || '').slice(0, 10), paidBy: Store.userId, split: Store.members.map(m => m.user_id) }, { tripId: trip.id });
+    },
+    onDelete: item && (() => Store.remove(item.id)),
+  });
+}
+async function readCarPhoto(file, s, trip) {
+  const prev = $('#f_photo_prev', s);
+  prev.querySelectorAll('.ocr-status').forEach(x => x.remove());
+  const st = document.createElement('div');
+  st.className = 'ocr-status'; st.innerHTML = `<span class="spin"></span> ${esc(t('Reading your booking…'))}`;
+  prev.appendChild(st);
+  try {
+    const yr = (trip.data.start || '').slice(0, 4);
+    const r = await Ticket.readCar(file, yr ? +yr : undefined);
+    let n = 0;
+    for (const [k, v] of Object.entries(r)) { const el = $('#f_' + k, s); if (el && v) { el.value = v; el.classList.add('ocr-filled'); n++; } }
+    st.innerHTML = n ? `${icon('check', 'sm')} ${esc(t('Filled %d fields from the ticket. Please check them.', n))}` : esc(t('Could not read the booking. Please type the details.'));
+  } catch (err) {
+    console.warn(err);
+    st.textContent = navigator.onLine ? t('Could not read the booking. Please type the details.') : t('Reading tickets needs internet the first time.');
+  }
 }
 
 // ---------- Chuyến đi: tạo / sửa ----------
@@ -1051,7 +1132,7 @@ document.addEventListener('click', async e => {
   if (ds.viewFlight) return viewFlight(trip, Store.get(ds.viewFlight));
   if (ds.edit) {
     const it = Store.get(ds.edit); if (!it) return;
-    return ({ activity: activityForm, expense: expenseForm, pack: packForm, hotel: hotelForm, flight: flightForm }[it.kind])(trip, it);
+    return ({ activity: activityForm, expense: expenseForm, pack: packForm, hotel: hotelForm, flight: flightForm, car: carForm }[it.kind])(trip, it);
   }
   switch (ds.act) {
     case 'back': return back();
@@ -1068,6 +1149,7 @@ document.addEventListener('click', async e => {
     case 'add-expense': return expenseForm(trip, null);
     case 'add-flight': return flightForm(trip, null);
     case 'add-hotel': return hotelForm(trip, null);
+    case 'add-car': return carForm(trip, null);
     case 'suggest': return addSuggestions(trip);
     case 'install': return Install.show(true);
     case 'invite': { const r = await Install.shareInvite(Store.family.code, Store.family.name); if (r === 'copied') toast(t('Invite link copied')); return; }

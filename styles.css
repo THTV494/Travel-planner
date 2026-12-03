@@ -651,3 +651,7 @@ body.on-trip { background: var(--cream, #fff8e6); }
 .home-pills { position: fixed; left: 14px; top: calc(var(--safe-t) + 18px); z-index: 5; display: flex; gap: 8px; }
 .home-pills .pill, .home-pills .sync { background: rgba(20,20,24,.72); color: #fff; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 8px 12px; }
 .hs-head h2 { font-size: 28px; }
+.ocr-more { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(0,0,0,.15); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ocr-more .btn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.ocr-status:has(.ocr-more) { flex-wrap: wrap; }
+.ocr-more { flex-basis: 100%; }
