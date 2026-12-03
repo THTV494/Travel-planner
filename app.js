@@ -54,10 +54,66 @@ function toast(msg) {
 }
 
 function hashCode(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) & 0xffff; return h; }
-const PALETTES = [['#0a3d91', '#0099bf'], ['#f2734d', '#f9b24c'], ['#1a8066', '#66bf80'], ['#5a40a6', '#d96699'], ['#00598c', '#4db3e6']];
+const PALETTES = [['#3d6fe6', '#7aa7ff'], ['#f2734d', '#f9b24c'], ['#1a8066', '#66bf80'], ['#5a40a6', '#d96699'], ['#00598c', '#4db3e6']];
 const ARTS = ['plane', 'mountain', 'sailboat', 'building-2', 'tent-tree', 'map'];
-function coverStyle(seed) { const p = PALETTES[hashCode(seed) % PALETTES.length]; return `background:linear-gradient(135deg,${p[0]},${p[1]})`; }
-const coverArt = seed => ARTS[hashCode(seed + 'x') % ARTS.length];
+// ---------- Giao diện theo điểm đến ----------
+const W = (o = .35) => `fill="#fff" opacity="${o}"`;
+const ART = {
+  seattle: `<svg class="hero-art" viewBox="0 0 220 120" aria-hidden="true"><path d="M20 120 L95 46 L170 120Z" ${W(.32)}/><path d="M80 61 L95 46 L110 61 L102 57 L95 64 L88 57Z" ${W(.9)}/>
+    <g ${W(.85)}><path d="M178 34 L182 34 L186 120 L174 120Z"/><path d="M164 34 Q180 22 196 34 Q180 40 164 34Z"/><rect x="179" y="8" width="2" height="18"/><rect x="176" y="60" width="8" height="2"/></g>
+    <g ${W(.55)}><path d="M8 120 L20 86 L32 120Z"/><path d="M28 120 L38 96 L48 120Z"/><path d="M196 120 L207 92 L218 120Z"/></g></svg>`,
+  beach: `<svg class="hero-art" viewBox="0 0 220 120" aria-hidden="true"><circle cx="160" cy="36" r="20" ${W(.55)}/>
+    <path d="M0 96 Q27 86 55 96 T110 96 T165 96 T220 96 V120 H0Z" ${W(.4)}/><path d="M0 108 Q27 100 55 108 T110 108 T165 108 T220 108 V120 H0Z" ${W(.6)}/>
+    <g ${W(.8)}><path d="M58 100 Q62 70 54 44 L58 43 Q68 70 63 100Z"/><path d="M56 44 Q40 34 26 42 Q42 38 56 47Z"/><path d="M56 44 Q72 30 88 38 Q72 36 57 47Z"/><path d="M56 44 Q50 26 38 22 Q52 30 55 46Z"/><path d="M56 44 Q66 24 80 22 Q66 30 58 46Z"/></g></svg>`,
+  mountain: `<svg class="hero-art" viewBox="0 0 220 120" aria-hidden="true"><path d="M30 120 L95 40 L160 120Z" ${W(.32)}/><path d="M100 120 L155 58 L210 120Z" ${W(.45)}/>
+    <path d="M82 56 L95 40 L108 56 L100 52 L95 58 L90 52Z" ${W(.9)}/><g ${W(.7)}><path d="M14 120 L26 88 L38 120Z"/><path d="M180 120 L192 92 L204 120Z"/><path d="M40 120 L49 98 L58 120Z"/></g></svg>`,
+  snow: `<svg class="hero-art" viewBox="0 0 220 120" aria-hidden="true"><path d="M20 120 L90 44 L160 120Z" ${W(.35)}/><path d="M110 120 L160 64 L210 120Z" ${W(.5)}/>
+    <g ${W(.9)}><circle cx="40" cy="30" r="3"/><circle cx="70" cy="18" r="2"/><circle cx="130" cy="26" r="3"/><circle cx="180" cy="20" r="2.5"/><circle cx="200" cy="48" r="2"/><circle cx="20" cy="62" r="2"/><circle cx="150" cy="44" r="2"/></g></svg>`,
+  city: `<svg class="hero-art" viewBox="0 0 220 120" aria-hidden="true"><g ${W(.35)}><rect x="10" y="70" width="26" height="50"/><rect x="40" y="40" width="22" height="80"/><rect x="66" y="58" width="30" height="62"/><rect x="100" y="24" width="20" height="96"/><rect x="124" y="64" width="26" height="56"/><rect x="154" y="44" width="24" height="76"/><rect x="182" y="76" width="30" height="44"/></g>
+    <g ${W(.75)}><rect x="45" y="50" width="4" height="4"/><rect x="53" y="62" width="4" height="4"/><rect x="105" y="36" width="4" height="4"/><rect x="111" y="52" width="4" height="4"/><rect x="160" y="56" width="4" height="4"/><rect x="168" y="70" width="4" height="4"/></g><circle cx="190" cy="26" r="9" ${W(.6)}/></svg>`,
+  sun: `<svg class="hero-art" viewBox="0 0 220 120" aria-hidden="true"><circle cx="150" cy="44" r="24" ${W(.6)}/><path d="M0 104 Q60 76 120 100 T220 92 V120 H0Z" ${W(.35)}/><path d="M0 114 Q70 96 140 112 T220 108 V120 H0Z" ${W(.55)}/></svg>`,
+  travel: `<svg class="hero-art" viewBox="0 0 220 120" aria-hidden="true"><g ${W(.45)}><ellipse cx="50" cy="90" rx="34" ry="12"/><ellipse cx="74" cy="82" rx="20" ry="13"/><ellipse cx="176" cy="104" rx="36" ry="11"/></g>
+    <path d="M10 70 C 70 30, 130 90, 200 40" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity=".8"/>
+    <g transform="translate(150 22) rotate(-16)" ${W(.9)}><ellipse cx="22" cy="10" rx="24" ry="7"/><path d="M16 9 L4 -8 L11 -8 L28 8Z"/><path d="M16 12 L6 28 L13 28 L28 13Z"/></g></svg>`,
+};
+const THEMES = {
+  seattle: { c: ['#1f8a78', '#5bb5ad'], d: '#16705f', icon: 'tent-tree', vi: 'Seattle mưa phùn & rừng thông', en: 'Rainy Seattle & evergreens' },
+  beach: { c: ['#0aa5b8', '#5fd3c6'], d: '#08808f', icon: 'sailboat', vi: 'Biển xanh, nắng vàng', en: 'Sun, sea & sand' },
+  mountain: { c: ['#2f9160', '#86c995'], d: '#22744b', icon: 'mountain', vi: 'Núi rừng mát lành', en: 'Fresh mountain air' },
+  snow: { c: ['#4f86d6', '#a5c6f3'], d: '#3768b3', icon: 'cloud-snow', vi: 'Xứ tuyết', en: 'Snowy escape' },
+  city: { c: ['#7b5cf0', '#c28ef0'], d: '#5d43cc', icon: 'building-2', vi: 'Thành phố sôi động', en: 'Big city lights' },
+  sun: { c: ['#f0864a', '#f7c45f'], d: '#c75f24', icon: 'sun', vi: 'Nắng ấm', en: 'Sunny days' },
+  travel: { c: ['#5b8cff', '#9cc3ff'], d: '#3d6fe6', icon: 'plane', vi: '', en: '' },
+};
+const THEME_WORDS = [
+  ['seattle', 'seattle tacoma rainier bellevue redmond everett olympia "pike place"'],
+  ['snow', 'snow tuyet ski aspen vail whistler hokkaido sapporo lapland iceland reykjavik tromso "lake tahoe" "mammoth"'],
+  ['beach', 'bien beach island dao bay "da nang" "nha trang" "phu quoc" "quy nhon" "vung tau" "mui ne" "con dao" "ha long" hawaii honolulu maui kauai cancun bali phuket krabi miami "san diego" malibu maldives boracay cebu palawan "puerto rico" bahamas "key west" santorini mykonos okinawa jeju "gold coast"'],
+  ['mountain', 'nui mountain "sa pa" sapa "da lat" dalat "ha giang" "moc chau" "tam dao" portland vancouver denver colorado banff jasper yosemite yellowstone "grand teton" glacier alaska montana utah zion alps swiss switzerland interlaken zermatt "lake louise" "great smoky" "big sur" rainforest forest'],
+  ['sun', 'desert "las vegas" vegas phoenix arizona sedona "palm springs" dubai "abu dhabi" morocco marrakech egypt cairo "death valley" "joshua tree" texas austin houston dallas "san antonio" mexico'],
+  ['city', 'city "new york" nyc manhattan paris london tokyo osaka kyoto seoul busan singapore "hong kong" "ha noi" hanoi "sai gon" saigon "ho chi minh" hcm bangkok chicago "los angeles" "san francisco" boston "washington dc" taipei shanghai beijing berlin rome madrid barcelona amsterdam toronto montreal sydney melbourne'],
+];
+const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+function destTheme(seed) {
+  const s = ' ' + fold(seed).replace(/[^a-z0-9]+/g, ' ') + ' ';
+  for (const [k, words] of THEME_WORDS) {
+    const list = words.match(/"[^"]+"|\S+/g).map(w => w.replace(/"/g, ''));
+    if (list.some(w => s.includes(' ' + w + ' '))) return { k, ...THEMES[k], art: ART[k] };
+  }
+  const p = PALETTES[hashCode(String(seed || '')) % PALETTES.length];
+  return { k: 'travel', ...THEMES.travel, c: p, d: p[0], icon: ARTS[hashCode(String(seed || '') + 'x') % ARTS.length], art: ART.travel };
+}
+const tripTheme = trip => destTheme(`${trip.data.destination || ''} ${trip.data.name || ''}`);
+function coverStyle(seed) { const p = destTheme(seed).c; return `background:linear-gradient(135deg,${p[0]},${p[1]})`; }
+const coverArt = seed => destTheme(seed).icon;
+function applyTheme(th) {
+  const b = document.body;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!th) { b.classList.remove('themed'); if (meta) meta.content = '#5b8cff'; return; }
+  b.classList.add('themed');
+  b.style.setProperty('--th1', th.c[0]); b.style.setProperty('--th2', th.c[1]); b.style.setProperty('--thd', th.d);
+  if (meta) meta.content = th.c[0];
+}
 
 // ---------- Truy vấn chuyến đi ----------
 function tripDays(trip) {
@@ -101,6 +157,8 @@ function render() {
   route = (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
   const [a, id, sub] = route;
   let view;
+  const themeTrip = Store.family && a === 'trip' ? Store.get(id) : null;
+  applyTheme(themeTrip ? tripTheme(themeTrip) : null);
   if (!Store.family) view = Gate();
   else if (!a) view = Home();
   else if (a === 'trip') {
@@ -217,8 +275,11 @@ function TripView(trip) {
     ['hotels', 'Hotels', 'bed-double', `${Store.list('hotel', id).length} ${t('bookings')}`, '#0891b2'],
   ];
   const nextUp = items.filter(i => !i.data.done && parseD(i.data.start) >= sod(new Date())).sort((a, b) => a.data.start.localeCompare(b.data.start)).slice(0, 3);
+  const th = tripTheme(trip);
   const html = `${bar(d.name, `<button class="btn-i" data-act="edit-trip" aria-label="${esc(t('Edit'))}">${icon('pencil')}</button>`)}
-  <section class="hero compact on-blue">
+  <section class="hero compact on-blue trip-hero">
+    ${th.art}
+    ${th.vi ? `<div class="vibe">${icon(th.icon, 'sm')} ${esc(LANG === 'vi' ? th.vi : th.en)}</div>` : ''}
     <div class="small">${icon('map-pin', 'sm')} ${esc(d.destination || '')}</div>
     <h2>${esc(d.name)}</h2>
     <div class="chips"><span class="chip">${icon('calendar', 'sm')} ${esc(fmt.day(parseD(d.start)))} – ${esc(fmt.day(parseD(d.end)))}</span><span class="chip">${t('%d days', tripDays(trip).length)}</span>${d.createdBy ? `<span class="chip">${esc(t('Created by %@', d.createdBy))}</span>` : ''}</div>
@@ -597,29 +658,28 @@ const HELLO_ART = `<svg class="hello-art" viewBox="0 0 360 200" aria-hidden="tru
     <path d="M78 20 Q86 20 84 14" fill="none" stroke="#5b8cff" stroke-width="2.4" stroke-linecap="round"/>
   </g>
 </svg>`;
+const GROUP_NAME = (window.HT_CONFIG && HT_CONFIG.groupName) || 'Travel Planner';
+// Hai ngôn ngữ cùng lúc: ngôn ngữ đang chọn ở trên, ngôn ngữ kia nhỏ bên dưới
+const bi = (vi, en) => LANG === 'vi' ? `${esc(vi)}<small class="alt">${esc(en)}</small>` : `${esc(en)}<small class="alt">${esc(vi)}</small>`;
+const biText = (vi, en) => LANG === 'vi' ? `${vi} · ${en}` : `${en} · ${vi}`;
 function Gate() {
   const code = Install.pendingCode();
   const html = `<section class="hello">
     ${HELLO_ART}
-    <h1>Travel Planner</h1>
-    <p>${esc(t('Plan trips together with your friends'))}</p>
+    <div class="kicker">${icon('plane-takeoff', 'sm')} Travel Planner</div>
+    <h1>${esc(GROUP_NAME)}</h1>
+    <p>${bi('Cùng nhau lên kế hoạch cho chuyến đi', 'Plan the trip together')}</p>
   </section>
   <main class="wrap stack gate">
     ${!Store.configured ? `<div class="card">${empty('wifi-off', t('Sync is not set up yet.'))}</div>` : `
     <div class="card stack">
-      <h3>${icon('ticket')} ${esc(t('Enter your group code'))}</h3>
-      <div class="small muted" style="margin-top:-6px">${esc(t('Ask the trip organiser for the 8-character code.'))}</div>
-      <input id="g-code" class="code-input" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="ABCD2345" value="${esc(code)}" aria-label="${esc(t('Group code'))}">
-      <label class="field"><span>${esc(t('Your name'))}</span><input id="g-me" value="${esc(Store.me.name)}" placeholder="${esc(t('e.g. Lan'))}" autocomplete="given-name"></label>
-      <button class="btn coral block big" data-act="g-join">${icon('sparkles', 'sm')} ${esc(t('Let\'s go!'))}</button>
+      <h3 class="bi-h">${icon('ticket')} <span>${bi('Mã truy cập', 'Access code')}</span></h3>
+      <div class="small muted bi-p">${bi('Hỏi người tổ chức chuyến đi để lấy mã.', 'Ask the trip organiser for the code.')}</div>
+      <input id="g-code" class="code-input" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="10" placeholder="••••••" value="${esc(code)}" aria-label="${esc(biText('Mã truy cập', 'Access code'))}">
+      <label class="field"><span class="bi-l">${bi('Tên của bạn', 'Your name')}</span><input id="g-me" value="${esc(Store.me.name)}" placeholder="${esc(LANG === 'vi' ? 'ví dụ: Lan' : 'e.g. Lan')}" autocomplete="given-name"></label>
+      <button class="btn coral block big" data-act="g-join">${icon('sparkles', 'sm')} ${esc(biText('Vào thôi!', "Let's go!"))}</button>
     </div>
-    <details class="card gate-create"><summary>${esc(t('Organising a trip? Create a new group'))}</summary>
-      <div class="stack" style="margin-top:12px">
-        <label class="field"><span>${esc(t('Group name'))}</span><input id="c-name" placeholder="${esc(t('e.g. Da Nang 2027 crew'))}"></label>
-        <label class="field"><span>${esc(t('Your name'))}</span><input id="c-me" value="${esc(Store.me.name)}"></label>
-        <button class="btn block" data-act="g-create">${esc(t('Create group'))}</button>
-        <div class="small muted">${esc(t('Only people already in a group can create new groups.'))}</div>
-      </div></details>`}
+    <div class="lang-pick" role="group" aria-label="Language"><button class="${LANG === 'vi' ? 'on' : ''}" data-setlang="vi">🇻🇳 Tiếng Việt</button><button class="${LANG === 'en' ? 'on' : ''}" data-setlang="en">🇺🇸 English</button></div>`}
   </main>`;
   return { html, mount() { const i = $('#g-code'); if (i) i.oninput = () => { i.value = i.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); }; } };
 }
@@ -632,7 +692,7 @@ function Group() {
   const html = `${bar(t('Group'), `<span class="spacer"></span>`)}
   <section class="hero compact"><div class="row"><span class="grow"><div class="small" style="opacity:.85">${esc(t('Your group'))}</div><h2 style="margin:2px 0 0">${esc(g.name)}</h2></span>${syncPill()}</div></section>
   <main class="wrap stack">
-    <div class="card stack"><div class="small muted">${esc(t('Group code'))}</div><div class="code-box">${esc(g.code)}</div>
+    <div class="card stack"><div class="small muted">${esc(t('Access code'))}</div><div class="code-box">${esc(g.code)}</div>
       <div class="small muted">${esc(t('Send this code to friends so they can join the trip.'))}</div>
       <div class="btn-row"><button class="btn coral" data-act="invite">${icon('share-2', 'sm')} ${esc(t('Invite friends'))}</button><button class="btn ghost" data-act="copy-code">${icon('copy', 'sm')} ${esc(t('Copy'))}</button></div></div>
     <div class="sec-title">${esc(t('Where is everyone?'))}</div>
@@ -645,7 +705,7 @@ function Group() {
       ${p.user_id === Store.userId ? `<button class="btn-i" data-act="edit-me" style="color:var(--blue2)">${icon('pencil', 'sm')}</button>` : ''}</div>`).join('')}</div>
     <div class="card stack"><h3>${icon('settings')} ${esc(t('Settings'))}</h3>
       <div class="btn-row"><button class="btn ${LANG === 'vi' ? '' : 'ghost'}" data-setlang="vi">Tiếng Việt</button><button class="btn ${LANG === 'en' ? '' : 'ghost'}" data-setlang="en">English</button></div>
-      <div class="btn-row"><button class="btn ghost" data-act="switch-join">${icon('ticket', 'sm')} ${esc(t('Join another group'))}</button><button class="btn ghost" data-act="switch-create">${icon('plus', 'sm')} ${esc(t('New group'))}</button></div>
+      <button class="btn ghost block" data-act="admin">${icon('star', 'sm')} ${esc(t('Admin: change access code'))}</button>
       <div class="small muted">${esc(t('Weather data by Open-Meteo.com'))} · Map © OpenStreetMap</div></div>
     <button class="btn danger block" data-act="fam-leave">${icon('log-out')} ${esc(t('Leave group'))}</button>
   </main>`;
@@ -665,7 +725,7 @@ async function enterGroup(create, nameOrCode, me, btn) {
   if (btn) btn.disabled = true;
   try {
     if (!Store.me.color || Store.me.color === '#216bd9') Store.me.color = COLORS[Math.floor(Math.random() * COLORS.length)];
-    if (create) await Store.createFamily(nameOrCode || t('My group'), me); else await Store.joinFamily(nameOrCode, me);
+    await Store.joinFamily(nameOrCode, me);
     Install.clearCode();
     closeSheet();
     go('#/');
@@ -674,9 +734,43 @@ async function enterGroup(create, nameOrCode, me, btn) {
   } catch (err) {
     console.error(err);
     const m = String((err && err.message) || '');
-    toast(m.includes('code_not_found') ? t('Code not found') : m.includes('not_allowed') ? t('Only people already in a group can create new groups.') : !navigator.onLine ? t('You need internet to join a group.') : t('Something went wrong'));
+    toast(m.includes('code_not_found') ? biText('Sai mã truy cập', 'Wrong access code') : !navigator.onLine ? biText('Cần có mạng để vào nhóm', 'You need internet to join') : biText('Có lỗi, thử lại nhé', 'Something went wrong'));
     if (btn) btn.disabled = false;
   }
+}
+
+// ---------- Quyền admin: đổi mã truy cập ----------
+function adminSheet() {
+  const s = openSheet(t('Admin'), `<div class="stack" id="adm">
+    <div class="small muted">${esc(t('Enter the admin name to unlock changing the access code.'))}</div>
+    <label class="field"><span>${esc(t('Admin name'))}</span><input id="adm-name" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
+    <button class="btn block" id="adm-check">${icon('star', 'sm')} ${esc(t('Unlock'))}</button></div>`);
+  const name = $('#adm-name', s);
+  setTimeout(() => name.focus(), 50);
+  $('#adm-check', s).onclick = async e => {
+    const btn = e.currentTarget, admin = name.value.trim();
+    if (!admin) return name.focus();
+    if (!navigator.onLine) return toast(t('You need internet to join a group.'));
+    btn.disabled = true;
+    let ok = false;
+    try { ok = await Store.verifyAdmin(admin); } catch (err) { console.error(err); toast(t('Something went wrong')); btn.disabled = false; return; }
+    if (!ok) { btn.disabled = false; name.style.outline = '2px solid var(--red)'; return toast(t('Wrong admin name')); }
+    $('#adm', s).innerHTML = `<div class="chip light" style="align-self:start">${icon('check', 'sm')} ${esc(t('Admin unlocked'))}</div>
+      <div class="small muted">${esc(t('Current code'))}: <b>${esc(Store.family.code)}</b></div>
+      <label class="field"><span>${esc(t('New access code (4–10 digits)'))}</span><input id="adm-code" class="code-input" inputmode="numeric" maxlength="10" autocomplete="off"></label>
+      <button class="btn coral block" id="adm-save">${esc(t('Change code'))}</button>
+      <div class="small muted">${esc(t('People already in the group stay in. New people need the new code.'))}</div>`;
+    const ci = $('#adm-code', s);
+    ci.oninput = () => { ci.value = ci.value.replace(/\D/g, ''); };
+    ci.focus();
+    $('#adm-save', s).onclick = async ev => {
+      const c = ci.value.trim();
+      if (!/^\d{4,10}$/.test(c)) { ci.style.borderColor = 'var(--red)'; return toast(t('New access code (4–10 digits)')); }
+      ev.currentTarget.disabled = true;
+      try { await Store.changeCode(admin, c); closeSheet(); render(); toast(t('Access code changed to %@', c)); }
+      catch (err) { console.error(err); ev.currentTarget.disabled = false; const m = String(err && err.message || ''); toast(m.includes('code_taken') ? t('This code is already used') : m.includes('not_admin') ? t('Wrong admin name') : t('Something went wrong')); }
+    };
+  };
 }
 
 // ---------- Form chung ----------
@@ -843,19 +937,11 @@ document.addEventListener('click', async e => {
     case 'copy-code': try { await navigator.clipboard.writeText(Store.family.code); toast(t('Copied')); } catch { toast(Store.family.code); } return;
     case 'g-join': {
       const code = $('#g-code').value.trim(), me = $('#g-me').value.trim();
-      if (code.length < 6) return $('#g-code').focus();
+      if (code.length < 4) return $('#g-code').focus();
       if (!me) return $('#g-me').focus();
       return enterGroup(false, code, me, el);
     }
-    case 'g-create': {
-      const me = $('#c-me').value.trim();
-      if (!me) return $('#c-me').focus();
-      return enterGroup(true, $('#c-name').value.trim(), me, el);
-    }
-    case 'switch-join':
-      return openForm({ title: t('Join another group'), values: { code: '', me: Store.me.name }, fields: [{ k: 'code', l: 'Group code', req: true, up: true }, { k: 'me', l: 'Your name', req: true }], onSave: v => enterGroup(false, v.code, v.me) });
-    case 'switch-create':
-      return openForm({ title: t('New group'), values: { name: '', me: Store.me.name }, fields: [{ k: 'name', l: 'Group name', req: true }, { k: 'me', l: 'Your name', req: true }], onSave: v => enterGroup(true, v.name, v.me) });
+    case 'admin': return adminSheet();
     case 'fam-leave':
       if (el.dataset.armed) { Store.setSharing(false); await Store.leaveFamily(); go('#/'); render(); }
       else { el.dataset.armed = 1; el.style.background = 'var(--red)'; el.style.color = '#fff'; el.innerHTML = esc(t('Leave this group?')); toast(t('You will need the code again to come back.')); }

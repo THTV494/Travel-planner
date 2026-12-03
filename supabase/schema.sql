@@ -1,4 +1,5 @@
 -- Travel Planner: cơ sở dữ liệu cho nhóm bạn đi chung.
+-- File này đầy đủ, thay cho mọi file SQL trước đó.
 -- Dán toàn bộ file này vào Supabase → SQL Editor → New query → Run.
 -- Chạy lại nhiều lần cũng không sao.
 
@@ -93,26 +94,12 @@ begin
   return result;
 end $$;
 
+-- Không ai được tạo nhóm mới: app chỉ dùng một nhóm cố định
 create or replace function public.create_family(p_name text, p_member text, p_color text default null)
 returns setof public.families
 language plpgsql security definer set search_path = public as $$
-declare
-  fam public.families;
-  c text;
 begin
-  if auth.uid() is null then raise exception 'not_signed_in'; end if;
-  -- Chỉ thành viên của một nhóm có sẵn mới được tạo nhóm mới (trừ nhóm đầu tiên)
-  if exists (select 1 from public.families)
-     and not exists (select 1 from public.members where user_id = auth.uid()) then
-    raise exception 'not_allowed';
-  end if;
-  loop
-    c := public.new_family_code();
-    exit when not exists (select 1 from public.families where code = c);
-  end loop;
-  insert into public.families (name, code) values (coalesce(nullif(trim(p_name), ''), 'Nhóm'), c) returning * into fam;
-  insert into public.members (family_id, user_id, name, color) values (fam.id, auth.uid(), p_member, p_color);
-  return next fam;
+  raise exception 'not_allowed';
 end $$;
 
 create or replace function public.join_family(p_code text, p_member text, p_color text default null)
@@ -123,7 +110,10 @@ declare
 begin
   if auth.uid() is null then raise exception 'not_signed_in'; end if;
   select * into fam from public.families where code = upper(trim(p_code));
-  if fam.id is null then raise exception 'code_not_found'; end if;
+  if fam.id is null then
+    perform pg_sleep(1); -- làm chậm việc đoán mã
+    raise exception 'code_not_found';
+  end if;
   insert into public.members (family_id, user_id, name, color) values (fam.id, auth.uid(), p_member, p_color)
     on conflict (family_id, user_id) do update set name = excluded.name, color = excluded.color;
   return next fam;
@@ -131,8 +121,53 @@ end $$;
 
 revoke all on function public.create_family(text, text, text) from public, anon;
 revoke all on function public.join_family(text, text, text) from public, anon;
-grant execute on function public.create_family(text, text, text) to authenticated;
+revoke all on function public.create_family(text, text, text) from authenticated;
 grant execute on function public.join_family(text, text, text) to authenticated;
+
+-- Tên admin cất trong bảng riêng, không ai đọc trực tiếp được (RLS bật, không có policy)
+create table if not exists public.group_admin (
+  family_id uuid primary key references public.families on delete cascade,
+  admin_name text not null
+);
+alter table public.group_admin enable row level security;
+
+-- Nhóm cố định (tên, mã, tên admin) được tạo bằng file SQL riêng, không đưa lên GitHub.
+
+create or replace function public._admin_ok(p_family uuid, p_admin text) returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists (select 1 from public.group_admin a
+    where a.family_id = p_family
+      and lower(regexp_replace(trim(a.admin_name), '\s+', ' ', 'g')) = lower(regexp_replace(trim(coalesce(p_admin, '')), '\s+', ' ', 'g')));
+$$;
+revoke all on function public._admin_ok(uuid, text) from public, anon, authenticated;
+
+-- Kiểm tra tên admin để mở quyền đổi mã
+create or replace function public.verify_admin(p_family uuid, p_admin text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_member(p_family) then raise exception 'not_member'; end if;
+  if public._admin_ok(p_family, p_admin) then return true; end if;
+  perform pg_sleep(1);
+  return false;
+end $$;
+
+-- Admin đổi mã truy cập nhóm (4–10 chữ số). Người đã vào nhóm vẫn ở lại.
+create or replace function public.change_group_code(p_family uuid, p_admin text, p_code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare c text := trim(coalesce(p_code, ''));
+begin
+  if not public.is_member(p_family) then raise exception 'not_member'; end if;
+  if not public._admin_ok(p_family, p_admin) then perform pg_sleep(1); raise exception 'not_admin'; end if;
+  if c !~ '^[0-9]{4,10}$' then raise exception 'bad_code'; end if;
+  if exists (select 1 from public.families where code = c and id <> p_family) then raise exception 'code_taken'; end if;
+  update public.families set code = c where id = p_family;
+  return c;
+end $$;
+
+revoke all on function public.verify_admin(uuid, text) from public, anon;
+revoke all on function public.change_group_code(uuid, text, text) from public, anon;
+grant execute on function public.verify_admin(uuid, text) to authenticated;
+grant execute on function public.change_group_code(uuid, text, text) to authenticated;
 
 -- Cập nhật tức thời cho mọi máy trong nhóm
 do $$
@@ -140,4 +175,5 @@ begin
   begin alter publication supabase_realtime add table public.items; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.locations; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.members; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.families; exception when duplicate_object then null; end;
 end $$;

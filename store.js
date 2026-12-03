@@ -174,6 +174,20 @@ const Store = {
     return this.family;
   },
 
+  async verifyAdmin(name) {
+    const { data, error } = await this.sb.rpc('verify_admin', { p_family: this.family.id, p_admin: name });
+    if (error) throw error;
+    return data === true;
+  },
+
+  async changeCode(adminName, code) {
+    const { data, error } = await this.sb.rpc('change_group_code', { p_family: this.family.id, p_admin: adminName, p_code: code });
+    if (error) throw error;
+    this.family.code = data;
+    this.persist(); this.emit();
+    return data;
+  },
+
   async leaveFamily() {
     try {
       if (this.sb && this.userId && this.family) {

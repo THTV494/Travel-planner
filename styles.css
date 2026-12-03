@@ -307,3 +307,34 @@ body { font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemF
 .hero.compact::after { display: none; }
 .hero.compact::before { top: 8px; right: -40px; opacity: .7; }
 .hero::after { bottom: 14px; left: 52%; }
+
+/* Song ngữ ở màn hình truy cập */
+small.alt { display: block; font-size: .72em; font-weight: 500; opacity: .7; margin-top: 2px; }
+.bi-h { align-items: flex-start; } .bi-h small.alt { font-size: 13px; }
+.bi-l small.alt { display: inline; margin-left: 6px; }
+.bi-l small.alt::before { content: "· "; }
+.hello .kicker { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; font-size: 14px; background: rgba(255,255,255,.25); padding: 6px 12px; border-radius: 999px; margin-bottom: 10px; }
+.hello h1 { font-size: 30px; line-height: 1.15; }
+.hello p small.alt { font-size: 14px; }
+.lang-pick { display: flex; gap: 6px; justify-content: center; background: var(--card, #fff); padding: 6px; border-radius: 999px; box-shadow: 0 6px 20px rgba(70,100,200,.10); align-self: center; }
+.lang-pick button { border: 0; background: none; padding: 10px 16px; border-radius: 999px; font: inherit; font-weight: 700; color: var(--muted, #667); cursor: pointer; }
+.lang-pick button.on { background: var(--blue2); color: #fff; }
+.gate .code-input { letter-spacing: .36em; }
+
+/* Giao diện theo điểm đến của từng chuyến */
+body.themed { --blue2: var(--thd); }
+@media (prefers-color-scheme: light) { body.themed { --blue: var(--thd); --tint: color-mix(in srgb, var(--th1) 12%, #fff); } }
+body.themed .bar, body.themed .days { background: var(--th1); }
+body.themed .hero { background: linear-gradient(160deg, var(--th1), var(--th2)); }
+body.themed .hero::before, body.themed .hero::after { display: none; }
+body.themed .days button.on { color: var(--thd); }
+body.themed .bp-top { background: linear-gradient(90deg, var(--th1), var(--th2)); }
+body.themed .bp-code { color: var(--thd); }
+body.themed .fab { background: linear-gradient(135deg, var(--th2), var(--th1)); }
+.trip-hero { padding-top: 18px; }
+.hero .hero-art { position: absolute; right: -4px; bottom: 0; width: 230px; max-width: 62%; height: auto; z-index: 0; pointer-events: none; }
+.trip-hero .vibe { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.24); padding: 5px 11px; border-radius: 999px; margin-bottom: 8px; }
+.trip-hero > :not(.hero-art) { position: relative; z-index: 1; }
+.hero.compact.trip-hero { padding-bottom: 92px; }
+.trip-hero .hero-art { width: auto; height: 86px; max-width: none; right: 0; opacity: .9; }
+.bi-p small.alt { font-size: 12px; }
