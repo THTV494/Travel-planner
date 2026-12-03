@@ -684,3 +684,10 @@ body.photo-bg .sec-title, body.photo-bg .wrap > h3, body.photo-bg .wrap > .sec-t
 body.photo-bg::after { background: linear-gradient(180deg, rgba(0,0,0,.3) 0%, rgba(0,0,0,.1) 35%, rgba(0,0,0,.3) 70%, rgba(0,0,0,.55) 100%); }
 body.photo-bg .days, body.photo-bg.themed .days { background: rgba(18,18,22,.3); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 body.photo-bg .list-h, body.photo-bg .list-h b, body.photo-bg .wrap > .small, body.photo-bg .wrap > .muted, body.photo-bg .wrap > p, body.photo-bg .wrap > label > span { color: #fff !important; text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+/* v22: photo fills the whole app screen */
+html:has(body.photo-bg) { background: #1e1e22; }
+body.photo-bg, body.photo-bg.themed, body.photo-bg.on-trip { background: transparent !important; }
+body.photo-bg .th { background: transparent; }
+body.photo-bg .th-bg { display: none; }
+body.photo-bg .th-shade { background: linear-gradient(180deg, rgba(0,0,0,.2) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,.35) 100%); }
+body.photo-bg .tile { background: rgba(255,255,255,.92); }

@@ -183,7 +183,7 @@ function render() {
   for (const k of Object.keys(keepMaps)) if (k !== key) { keepMaps[k].remove(); delete keepMaps[k]; }
   document.body.classList.toggle('on-home', !!Store.family && !a);
   document.body.classList.toggle('on-trip', !!Store.family && a === 'trip' && !sub);
-  const bgTrip = Store.family && a === 'trip' && sub ? Store.get(id) : null;
+  const bgTrip = Store.family && a === 'trip' ? Store.get(id) : null;
   document.body.classList.toggle('photo-bg', !!bgTrip);
   if (bgTrip) document.body.style.setProperty('--trip-photo', tripBg(bgTrip).replace(/^background:/, '')); else document.body.style.removeProperty('--trip-photo');
   if (view.mount) view.mount();
