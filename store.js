@@ -88,11 +88,12 @@ const Store = {
   get(id) { const i = this.items[id]; return i && !i.deleted ? i : null; },
 
   // ---- Ghi ----
-  put(kind, data, { id, tripId } = {}) {
+  put(kind, data, { id, tripId, owner } = {}) {
     const old = id ? this.items[id] : null;
     const item = {
       id: id || uuid(),
       kind,
+      owner: owner !== undefined ? owner : (old ? old.owner || null : null),
       trip_id: tripId !== undefined ? tripId : (old ? old.trip_id : null),
       data: { ...(old ? old.data : {}), ...data },
       deleted: false,
@@ -280,7 +281,7 @@ const Store = {
       const ids = [...this.pending];
       const rows = ids.map(id => this.items[id]).filter(Boolean).map(i => ({
         id: i.id, family_id: this.family.id, kind: i.kind, trip_id: i.trip_id,
-        data: i.data, deleted: i.deleted, updated_at: i.updated_at,
+        data: i.data, deleted: i.deleted, updated_at: i.updated_at, ...(i.owner ? { owner: i.owner } : {}),
       }));
       for (let k = 0; k < rows.length; k += 50) {
         const { error } = await this.sb.from('items').upsert(rows.slice(k, k + 50));
@@ -302,7 +303,7 @@ const Store = {
     const cur = this.items[row.id];
     if (cur && this.pending.has(row.id) && cur.updated_at > row.updated_at) return false;
     if (cur && cur.updated_at >= row.updated_at && !this.pending.has(row.id)) return false;
-    this.items[row.id] = { id: row.id, kind: row.kind, trip_id: row.trip_id, data: row.data || {}, deleted: row.deleted, updated_at: row.updated_at };
+    this.items[row.id] = { id: row.id, kind: row.kind, trip_id: row.trip_id, owner: row.owner || null, data: row.data || {}, deleted: row.deleted, updated_at: row.updated_at };
     this.pending.delete(row.id);
     return true;
   },
@@ -418,27 +419,41 @@ const Store = {
 
 // ---- Thời tiết (Open-Meteo, lưu lại để xem offline) ----
 const Weather = {
+  // Độ F, mph, inch (người dùng ở Mỹ)
   async refresh(trip) {
     const d = trip.data;
     if (d.lat == null || d.lon == null) return;
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${d.lat}&longitude=${d.lon}` +
-      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16';
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,uv_index_max,wind_speed_10m_max,wind_direction_10m_dominant' +
+      '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+      '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day' +
+      '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=16';
     const r = await fetch(url);
     if (!r.ok) throw new Error('weather');
     const j = await r.json();
-    const days = j.daily.time.map((date, i) => ({
-      date, code: j.daily.weather_code[i], hi: j.daily.temperature_2m_max[i], lo: j.daily.temperature_2m_min[i],
-      rain: j.daily.precipitation_probability_max ? j.daily.precipitation_probability_max[i] : null,
+    const D = j.daily, H = j.hourly || { time: [] };
+    const days = D.time.map((date, i) => ({
+      date, code: D.weather_code[i], hi: D.temperature_2m_max[i], lo: D.temperature_2m_min[i],
+      rain: D.precipitation_probability_max ? D.precipitation_probability_max[i] : null,
+      precip: D.precipitation_sum ? D.precipitation_sum[i] : null,
+      feelHi: D.apparent_temperature_max ? D.apparent_temperature_max[i] : null,
+      feelLo: D.apparent_temperature_min ? D.apparent_temperature_min[i] : null,
+      sunrise: D.sunrise ? D.sunrise[i] : null, sunset: D.sunset ? D.sunset[i] : null,
+      uv: D.uv_index_max ? D.uv_index_max[i] : null,
+      wind: D.wind_speed_10m_max ? D.wind_speed_10m_max[i] : null, windDir: D.wind_direction_10m_dominant ? D.wind_direction_10m_dominant[i] : null,
     })).filter(x => x.code != null);
+    const hours = H.time.map((time, i) => ({ time, temp: H.temperature_2m[i], code: H.weather_code[i], rain: H.precipitation_probability ? H.precipitation_probability[i] : null, day: H.is_day ? H.is_day[i] : 1 })).filter(x => x.temp != null);
+    const c = j.current || null;
+    const now = c ? { temp: c.temperature_2m, feel: c.apparent_temperature, hum: c.relative_humidity_2m, code: c.weather_code, wind: c.wind_speed_10m, day: c.is_day } : null;
     const all = (await idb.get('weather')) || {};
-    all[trip.id] = { days, at: Date.now(), lat: d.lat, lon: d.lon };
+    all[trip.id] = { v: 2, days, hours, now, tz: j.timezone, at: Date.now(), lat: d.lat, lon: d.lon };
     await idb.set('weather', all);
     return all[trip.id];
   },
   async cached(trip) {
     const all = (await idb.get('weather')) || {};
     const w = all[trip.id];
-    return w && w.lat === trip.data.lat && w.lon === trip.data.lon ? w : null;
+    return w && w.v === 2 && w.lat === trip.data.lat && w.lon === trip.data.lon ? w : null;
   },
 };
 

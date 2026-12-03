@@ -229,6 +229,7 @@ begin
       where family_id = fam.id and user_id <> auth.uid() and lower(name) = lower(nm) loop
     update public.items set data = replace(data::text, old::text, auth.uid()::text)::jsonb, updated_at = now()
       where family_id = fam.id and data::text like '%' || old::text || '%';
+    update public.items set owner = auth.uid(), updated_at = now() where family_id = fam.id and owner = old;
     delete from public.locations where user_id = old and family_id = fam.id;
     delete from public.members where family_id = fam.id and user_id = old;
   end loop;
@@ -252,6 +253,23 @@ begin
 end $$;
 revoke all on function public.remove_member(uuid, text, uuid) from public, anon;
 grant execute on function public.remove_member(uuid, text, uuid) to authenticated;
+
+-- Mục riêng tư (ví dụ checklist cá nhân): chỉ chủ nhân thấy
+alter table public.items add column if not exists owner uuid;
+drop policy if exists "items family" on public.items;
+drop policy if exists "items read" on public.items;
+create policy "items read" on public.items for select
+  using (public.is_member(family_id) and (owner is null or owner = auth.uid()));
+drop policy if exists "items insert" on public.items;
+create policy "items insert" on public.items for insert
+  with check (public.is_member(family_id) and (owner is null or owner = auth.uid()));
+drop policy if exists "items update" on public.items;
+create policy "items update" on public.items for update
+  using (public.is_member(family_id) and (owner is null or owner = auth.uid()))
+  with check (public.is_member(family_id) and (owner is null or owner = auth.uid()));
+drop policy if exists "items delete" on public.items;
+create policy "items delete" on public.items for delete
+  using (public.is_member(family_id) and (owner is null or owner = auth.uid()));
 
 -- Quyền truy cập bảng cho người dùng đã đăng nhập (dự án Supabase mới không tự cấp)
 grant usage on schema public to anon, authenticated;

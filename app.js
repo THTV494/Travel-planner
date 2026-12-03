@@ -302,6 +302,34 @@ function TripView(trip) {
 }
 
 // ---------- Thời tiết ----------
+const hhmm = s => { const d = s ? new Date(s) : null; return d ? d.toLocaleTimeString(LOCALE(), { hour: 'numeric', minute: '2-digit' }) : '—'; };
+const compass = deg => deg == null ? '' : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+const uvLabel = u => u == null ? '' : u < 3 ? t('Low') : u < 6 ? t('Moderate') : u < 8 ? t('High') : t('Very high');
+async function openWxDay(trip, date) {
+  const w = await Weather.cached(trip); if (!w) return;
+  const i = w.days.findIndex(x => x.date === date); if (i < 0) return;
+  const x = w.days[i], [ic, name, col] = WX(x.code);
+  const curH = new Date().toISOString().slice(0, 13);
+  const hrs = w.hours.filter(h => h.time.slice(0, 10) === date && (isoDate(new Date()) !== date || h.time.slice(0, 13) >= `${date}T${String(new Date().getHours()).padStart(2, '0')}`));
+  const nowISO = isoDate(new Date()) === date ? new Date().toISOString().slice(0, 13) : '';
+  const tile = (ico, label, val, sub) => `<div class="wx-tile"><div class="wx-tl">${icon(ico, 'sm')} ${esc(label)}</div><b>${val}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
+  openSheet(fmt.day(parseD(date)) + ' · ' + (trip.data.destination || '').split(',')[0], `
+    <div class="wx-hero"><div class="wx-place">${esc((trip.data.destination || '').split(',')[0])}</div>
+      <div class="wx-big">${Math.round((x.hi + x.lo) / 2)}°</div><div>${icon(ic)} ${esc(t(name))}</div>
+      <div class="wx-hl">H:${Math.round(x.hi)}°  L:${Math.round(x.lo)}°</div></div>
+    ${hrs.length ? `<div class="wx-card"><div class="wx-tl">${icon('clock', 'sm')} ${esc(t('Hourly forecast'))}</div><div class="wx-hours">${hrs.map(h => { const [hic, , hcol] = WX(h.code); const hd = new Date(h.time); return `<div class="${nowISO && h.time.startsWith(nowISO) ? 'now' : ''}"><small>${esc(nowISO && h.time.startsWith(nowISO) ? t('Now') : hd.toLocaleTimeString(LOCALE(), { hour: 'numeric' }))}</small><span style="color:${hcol}">${icon(h.day === 0 && h.code <= 2 ? 'moon-star' : hic)}</span>${h.rain ? `<em>${h.rain}%</em>` : '<em></em>'}<b>${Math.round(h.temp)}°</b></div>`; }).join('')}</div></div>` : ''}
+    <div class="wx-grid">
+      ${tile('sun', t('Feels like'), `${Math.round(x.feelHi ?? x.hi)}°`, `${t('Low')} ${Math.round(x.feelLo ?? x.lo)}°`)}
+      ${tile('cloud-rain', t('Chance of rain'), `${x.rain ?? 0}%`, x.precip != null ? `${x.precip.toFixed(2)} in` : '')}
+      ${tile('navigation', t('Wind'), `${Math.round(x.wind ?? 0)} mph`, compass(x.windDir))}
+      ${tile('sun', t('UV index'), `${x.uv != null ? Math.round(x.uv) : '—'}`, uvLabel(x.uv))}
+      ${tile('sun', t('Sunrise'), esc(hhmm(x.sunrise)), '')}
+      ${tile('moon-star', t('Sunset'), esc(hhmm(x.sunset)), '')}
+      ${w.now && isoDate(new Date()) === date ? tile('droplet', t('Humidity'), `${Math.round(w.now.hum)}%`, '') : ''}
+    </div>
+    <div class="small muted" style="text-align:center">${esc(t('Weather data by Open-Meteo.com'))}</div>`);
+}
+
 const WX = c => c === 0 ? ['sun', 'Clear', '#f59e0b'] : c <= 2 ? ['cloud-sun', 'Partly cloudy', '#f59e0b'] : c === 3 ? ['cloud', 'Cloudy', '#64748b']
   : c <= 48 ? ['cloud-fog', 'Fog', '#64748b'] : c <= 57 ? ['cloud-drizzle', 'Drizzle', '#3b82f6'] : c <= 67 ? ['cloud-rain', 'Rain', '#2563eb']
   : c <= 77 || c === 85 || c === 86 ? ['cloud-snow', 'Snow', '#60a5fa'] : c <= 82 ? ['cloud-rain', 'Showers', '#2563eb'] : ['cloud-lightning', 'Thunderstorm', '#7c3aed'];
@@ -313,8 +341,10 @@ function weatherHTML(trip, w, loading) {
   const all = w.days.filter(x => x.date >= today);
   const inTrip = all.filter(x => x.date >= trip.data.start && x.date <= (trip.data.end || trip.data.start));
   const days = inTrip.length ? inTrip : all.slice(0, 7);
-  return head + `<div class="small muted" style="margin:-4px 0 8px">${esc(inTrip.length ? t('Forecast for your trip') : t('Forecast for the next days'))} · ${esc(trip.data.destination || '')}</div>
-    <div class="wx">${days.map(x => { const [ic, , col] = WX(x.code); const dd = parseD(x.date); return `<div><div style="font-weight:600">${esc(fmt.wd(dd))}</div><div class="muted" style="font-size:11px">${esc(fmt.dm(dd))}</div><span style="color:${col}">${icon(ic)}</span><b>${Math.round(x.hi)}°</b><span class="muted">${Math.round(x.lo)}°</span>${x.rain ? `<div style="color:#2563eb;font-size:11px">${x.rain}%</div>` : ''}</div>`; }).join('')}</div>
+  const n = w.now;
+  return head + (n ? `<div class="wx-now tap" data-wxday="${today}"><span style="color:${WX(n.code)[2]}">${icon(WX(n.code)[0], 'lg')}</span><div class="grow"><div class="wx-now-t">${Math.round(n.temp)}°F</div><div class="small muted">${esc(t(WX(n.code)[1]))} · ${esc(t('Feels like %@', Math.round(n.feel) + '°'))}</div></div>${icon('chevron-right', 'sm')}</div>` : '')
+    + `<div class="small muted" style="margin:-4px 0 8px">${esc(inTrip.length ? t('Forecast for your trip') : t('Forecast for the next days'))} · ${esc(trip.data.destination || '')} · ${esc(t('Tap a day for details'))}</div>
+    <div class="wx">${days.map(x => { const [ic, , col] = WX(x.code); const dd = parseD(x.date); return `<div class="tap" data-wxday="${x.date}"><div style="font-weight:600">${esc(fmt.wd(dd))}</div><div class="muted" style="font-size:11px">${esc(fmt.dm(dd))}</div><span style="color:${col}">${icon(ic)}</span><b>${Math.round(x.hi)}°</b><span class="muted">${Math.round(x.lo)}°</span>${x.rain ? `<div style="color:#2563eb;font-size:11px">${x.rain}%</div>` : ''}</div>`; }).join('')}</div>
     <div class="small muted" style="margin-top:6px">${esc(t('Updated %@', fmt.ago(w.at)))}</div>`;
 }
 async function loadWeather(trip, force) {
@@ -516,16 +546,23 @@ function expenseForm(trip, item) {
 // ---------- Đồ cần mang ----------
 const SUGGEST = [['Passport / ID card', 1, 'documents'], ['Printed tickets', 1, 'documents'], ['Credit card & cash', 1, 'documents'], ['T-shirts', 4, 'clothes'], ['Trousers', 2, 'clothes'], ['Underwear', 4, 'clothes'], ['Pyjamas', 1, 'clothes'], ['Jacket', 1, 'clothes'], ['Toothbrush & toothpaste', 1, 'toiletries'], ['Sunscreen', 1, 'toiletries'], ['Phone charger', 1, 'electronics'], ['Power bank', 1, 'electronics'], ['Travel adapter', 1, 'electronics'], ['Personal medicine', 1, 'health'], ['Face masks', 5, 'health']];
 function addSuggestions(trip) {
-  const have = new Set(Store.list('pack', trip.id).map(p => p.data.name.toLowerCase()));
-  SUGGEST.forEach(([n, q, c]) => { const name = t(n); if (!have.has(name.toLowerCase())) Store.put('pack', { name, qty: q, cat: c, packed: false }, { tripId: trip.id }); });
+  const owner = packTab === 'mine' ? Store.userId : null;
+  const have = new Set(Store.list('pack', trip.id).filter(p => (p.owner || null) === owner).map(p => p.data.name.toLowerCase()));
+  SUGGEST.forEach(([n, q, c]) => { const name = t(n); if (!have.has(name.toLowerCase()) && !have.has(n.toLowerCase()) && !have.has((VI[n] || '').toLowerCase())) Store.put('pack', { name, qty: q, cat: c, packed: false }, { tripId: trip.id, owner }); });
 }
 let hidePacked = false;
+let packTab = 'group';
 function Packing(trip) {
-  const all = Store.list('pack', trip.id);
+  const everything = Store.list('pack', trip.id);
+  const mineAll = everything.filter(p => p.owner && p.owner === Store.userId);
+  const groupAll = everything.filter(p => !p.owner);
+  const all = packTab === 'mine' ? mineAll : groupAll;
   const done = all.filter(p => p.data.packed).length;
   const pct = all.length ? Math.round(done / all.length * 100) : 0;
   const html = `${bar(t('Packing list'))}
   <main class="wrap stack">
+    <div class="seg"><button class="${packTab === 'group' ? 'on' : ''}" data-packtab="group">${icon('users', 'sm')} ${esc(t('Group reminders'))} <small>${groupAll.length}</small></button><button class="${packTab === 'mine' ? 'on' : ''}" data-packtab="mine">🔒 ${esc(t('My checklist'))} <small>${mineAll.length}</small></button></div>
+    <div class="small muted" style="margin-top:-6px">${esc(packTab === 'mine' ? t('Only you can see this list.') : t('Everyone in the group sees this list.'))}</div>
     <div class="card"><div class="row"><b class="grow">${done}/${all.length} ${esc(t('packed'))}</b><b style="color:var(--blue2)">${pct}%</b></div>
       <div class="prog" style="margin:8px 0 12px"><i style="width:${pct}%;${pct === 100 ? 'background:var(--green)' : ''}"></i></div>
       <label class="row small"><input type="checkbox" id="hide-packed" ${hidePacked ? 'checked' : ''} style="width:20px;height:20px"> ${esc(t('Hide packed items'))}</label></div>
@@ -546,7 +583,7 @@ function Packing(trip) {
       $('#quick-add').onsubmit = e => {
         e.preventDefault();
         const f = e.target, name = f.name.value.trim(); if (!name) return;
-        Store.put('pack', { name, qty: 1, cat: f.cat.value, packed: false }, { tripId: trip.id });
+        Store.put('pack', { name, qty: 1, cat: f.cat.value, packed: false }, { tripId: trip.id, owner: packTab === 'mine' ? Store.userId : null });
         setTimeout(() => { const i = $('#quick-add input'); if (i) i.focus(); }, 60);
       };
       $('#hide-packed').onchange = e => { hidePacked = e.target.checked; render(); };
@@ -592,17 +629,39 @@ function flightForm(trip, item) {
     title: item ? t('Edit flight') : t('New flight'),
     values: { ...d, who: Array.isArray(d.who) ? d.who : (item ? [] : [Store.userId]), dep, arr: d.arr || isoDT(new Date(parseD(dep).getTime() + 2 * 3600e3)) },
     fields: [
+      { k: 'photo', l: 'Ticket photo', label2: t('Ticket photo – auto-fills the details below'), type: 'image', onImage: (file, s) => readTicket(file, s, trip) },
       { k: 'airline', l: 'Airline' }, { k: 'number', l: 'Flight number', up: true },
       { row: [{ k: 'from', l: 'From', ph: 'SGN', up: true }, { k: 'to', l: 'To', ph: 'HAN', up: true }] },
       { row: [{ k: 'fromCity', l: 'City' }, { k: 'toCity', l: 'City' }] },
       { k: 'dep', l: 'Departure', type: 'datetime-local' }, { k: 'arr', l: 'Arrival', type: 'datetime-local' },
       { row: [{ k: 'booking', l: 'Booking code', up: true }, { k: 'seat', l: 'Seat', up: true }] },
       { row: [{ k: 'terminal', l: 'Terminal' }, { k: 'gate', l: 'Gate' }] },
-      { k: 'who', l: 'Who is on this flight', type: 'people' }, { k: 'notes', l: 'Notes', type: 'textarea' }, { k: 'photo', l: 'Ticket photo', type: 'image' },
+      { k: 'who', l: 'Who is on this flight', type: 'people' }, { k: 'notes', l: 'Notes', type: 'textarea' },
     ],
     onSave: v => Store.put('flight', v, { id: item && item.id, tripId: trip.id }),
     onDelete: item && (() => Store.remove(item.id)),
   });
+}
+async function readTicket(file, s, trip) {
+  const prev = $('#f_photo_prev', s);
+  const st = document.createElement('div');
+  st.className = 'ocr-status'; st.innerHTML = `<span class="spin"></span> ${esc(t('Reading your ticket…'))}`;
+  prev.appendChild(st);
+  // Đưa ô ảnh lên đầu form để người dùng thấy ngay
+  try {
+    const yr = (trip.data.start || '').slice(0, 4);
+    const r = await Ticket.read(file, yr ? +yr : undefined);
+    const filled = [];
+    for (const [k, v] of Object.entries(r)) {
+      const el = $('#f_' + k, s); if (!el || !v) continue;
+      if (k === 'dep' || k === 'arr' || !el.value.trim()) { el.value = v; el.classList.add('ocr-filled'); filled.push(k); }
+    }
+    st.innerHTML = filled.length ? `${icon('check', 'sm')} ${esc(t('Filled %d fields from the ticket. Please check them.', filled.length))}` : `${esc(t('Could not read the ticket. Please type the details.'))}`;
+    if (filled.length) $('.sheet', document.body)?.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (err) {
+    console.warn(err);
+    st.textContent = navigator.onLine ? t('Could not read the ticket. Please type the details.') : t('Reading tickets needs internet the first time.');
+  }
 }
 function viewFlight(trip, f) {
   const s = openSheet(f.data.number || t('Flights'), `${boardingPass(f)}${f.data.photo ? `<img class="photo" src="${esc(f.data.photo)}" alt="">` : ''}${f.data.notes ? `<div class="card" style="white-space:pre-wrap">${esc(f.data.notes)}</div>` : ''}<button class="btn block" id="vf-edit">${icon('pencil')} ${esc(t('Edit'))}</button>`);
@@ -880,6 +939,7 @@ function openForm({ title, fields, values, onSave, onDelete }) {
       const file = e.target.files[0]; if (!file) return;
       vals[f.k] = await shrinkImage(file);
       $(`#f_${f.k}_prev`, s).innerHTML = `<img class="photo" src="${vals[f.k]}" alt="">`;
+      if (f.onImage) f.onImage(file, s);
     };
   });
   s.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { vals[b.dataset.clear] = null; $(`#f_${b.dataset.clear}_prev`, s).innerHTML = ''; b.remove(); });
@@ -954,7 +1014,7 @@ function sampleTrip() {
 
 // ---------- Sự kiện ----------
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-act],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person]');
+  const el = e.target.closest('[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person]');
   if (!el || el.closest('.sheet')) return;
   const trip = route[0] === 'trip' ? Store.get(route[1]) : null;
   const sub = route[2];
@@ -967,6 +1027,8 @@ document.addEventListener('click', async e => {
   if (ds.pack) { const i = Store.get(ds.pack); return Store.put('pack', { packed: !i.data.packed }, { id: i.id }); }
   if (ds.visit) { const i = Store.get(ds.visit); return Store.put('place', { visited: !i.data.visited }, { id: i.id }); }
   if (ds.delPlace) { if (el.dataset.armed) Store.remove(ds.delPlace); else { el.dataset.armed = 1; el.style.color = 'var(--red)'; toast(t('Delete') + '?'); } return; }
+  if (ds.packtab) { packTab = ds.packtab; return render(); }
+  if (ds.wxday) { const tr = Store.get(route[1]); if (tr) openWxDay(tr, ds.wxday); return; }
   if (ds.person && !e.target.closest('[data-act]')) {
     const st = keepMaps[location.hash], m = st && st.markers[ds.person];
     if (!m) return toast(t('%@ has not shared a location yet', memberName(ds.person)));
