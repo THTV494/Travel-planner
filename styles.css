@@ -691,3 +691,50 @@ body.photo-bg .th { background: transparent; }
 body.photo-bg .th-bg { display: none; }
 body.photo-bg .th-shade { background: linear-gradient(180deg, rgba(0,0,0,.2) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,.35) 100%); }
 body.photo-bg .tile { background: rgba(255,255,255,.92); }
+/* v23: breakdance routine – backflip, headspin, windmill, freeze, front flip */
+.dk-spin { transform-origin: 192px 250px; animation: dkRoutine 14s linear infinite; }
+@keyframes dkRoutine {
+  0%, 12% { transform: none; }
+  /* lộn mèo ra sau */
+  14% { transform: translateY(14px) scaleY(.9); animation-timing-function: cubic-bezier(.2,.6,.4,1); }
+  17% { transform: translateY(-120px) rotate(-180deg); }
+  20% { transform: translateY(0) rotate(-360deg); }
+  20.01% { transform: none; }
+  21.5% { transform: translateY(12px) scaleY(.9); }
+  23%, 27% { transform: none; }
+  /* xoay người */
+  29% { transform: translateY(-40px) scaleX(-1); }
+  31% { transform: none; }
+  /* trồng cây chuối rồi ke đầu xoay */
+  34% { transform: translateY(-60px) rotate(90deg); }
+  37% { transform: translateY(-40px) rotate(180deg) scaleX(1); }
+  39% { transform: translateY(-40px) rotate(180deg) scaleX(-1); }
+  41% { transform: translateY(-40px) rotate(180deg) scaleX(1); }
+  43% { transform: translateY(-40px) rotate(180deg) scaleX(-1); }
+  45% { transform: translateY(-40px) rotate(180deg) scaleX(1); }
+  46.5% { transform: translateY(-40px) rotate(180deg) scaleX(-1); }
+  48% { transform: translateY(-40px) rotate(180deg) scaleX(1); }
+  49.2% { transform: translateY(-40px) rotate(180deg) scaleX(-1); }
+  50.4% { transform: translateY(-40px) rotate(180deg) scaleX(1); }
+  53% { transform: translateY(-70px) rotate(270deg); }
+  56% { transform: translateY(0) rotate(360deg); }
+  56.01% { transform: none; }
+  57.5% { transform: translateY(10px) scaleY(.92); }
+  59%, 62% { transform: none; }
+  /* windmill: nằm nghiêng quay tròn */
+  64% { transform: translate(0, 60px) rotate(80deg); }
+  67% { transform: translate(0, 60px) rotate(260deg); }
+  70% { transform: translate(0, 60px) rotate(440deg); }
+  73% { transform: translateY(0) rotate(720deg); }
+  73.01%, 76% { transform: none; }
+  /* freeze pose */
+  78%, 83% { transform: translate(-18px, 20px) rotate(-32deg); }
+  85% { transform: none; }
+  /* lộn mèo ra trước */
+  87% { transform: translateY(14px) scaleY(.9); }
+  90% { transform: translateY(-120px) rotate(180deg); }
+  93% { transform: translateY(0) rotate(360deg); }
+  93.01% { transform: none; }
+  94.5% { transform: translateY(12px) scaleY(.9); }
+  96%, 100% { transform: none; }
+}
