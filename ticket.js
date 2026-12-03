@@ -189,6 +189,12 @@ const Ticket = (() => {
     if (dof.addr) out.dropoff = dof.addr; if (dof.at) out.dropoffAt = dof.at;
     const di = lines.findIndex(l => /driver details|main driver|driver name/i.test(l));
     if (di >= 0) { const n = lines.slice(di + 1, di + 4).find(l => /^[A-Za-zÀ-ỹ][A-Za-zÀ-ỹ'.-]+(?: [A-Za-zÀ-ỹ'.-]+){1,3}$/.test(l) && !/age|driver|details/i.test(l)); if (n) out.driver = n; }
+    // Tổng tiền: "Total $213.21", "Already Paid $213.21" (có thể nằm ở dòng kế)
+    const money = l => { const m = l.match(/\$\s?([\d,]+\.\d{2})\b/) || l.match(/\b([\d,]+\.\d{2})\s?(?:USD)?$/); return m ? m[1].replace(/,/g, '') : null; };
+    for (const re of [/^(grand\s+)?total\b/i, /already paid|amount paid|total paid|total charged/i]) {
+      const i = lines.findIndex(l => re.test(l) && !/per day|daily/i.test(l));
+      if (i >= 0) { const v = money(lines[i]) || (lines[i + 1] ? money(lines[i + 1]) : null); if (v) { out.price = v; break; } }
+    }
     return out;
   }
   async function readCar(file, yearHint) {

@@ -1003,7 +1003,7 @@ function fieldHTML(f, v) {
     case 'image': return `<div class="field"><span>${esc(label)}</span><div id="${id}_prev">${val ? `<img class="photo" src="${esc(val)}" alt="">` : ''}</div>
       <div class="btn-row"><label class="btn ghost">${icon('camera', 'sm')} ${esc(t('Choose photo'))}<input type="file" accept="image/*" id="${id}" hidden></label>${val ? `<button type="button" class="btn danger" data-clear="${f.k}">${esc(t('Remove photo'))}</button>` : ''}</div></div>`;
     case 'place': return `<div class="field"><span>${esc(label)}</span><div class="row"><input id="${id}" value="${esc(val.text || '')}" style="flex:1" autocomplete="off" placeholder="${esc(t('Type a place, then tap search'))}" enterkeyhint="search"><button type="button" class="btn ghost" data-place-search="${f.k}" style="min-height:46px">${icon('search', 'sm')}</button></div><div id="${id}_res" class="small"></div></div>`;
-    default: return `<label class="field"><span>${esc(label)}</span><input id="${id}" type="${f.type || 'text'}" ${f.type === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${esc(val)}" ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.up ? 'autocapitalize="characters"' : ''}></label>`;
+    default: return `<label class="field"><span>${esc(label)}</span><input id="${id}" type="${f.type === 'number' ? 'text' : (f.type || 'text')}" ${f.type === 'number' ? 'inputmode="decimal" autocomplete="off"' : ''} value="${esc(val)}" ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.up ? 'autocapitalize="characters"' : ''}></label>`;
   }
 }
 function openForm({ title, fields, values, onSave, onDelete }) {
@@ -1020,7 +1020,7 @@ function openForm({ title, fields, values, onSave, onDelete }) {
       else if (f.type === 'people') out[f.k] = [...el.querySelectorAll('input:checked')].map(i => i.value);
       else if (f.type === 'image') out[f.k] = vals[f.k] || null;
       else if (f.type === 'place') out[f.k] = { ...vals[f.k], text: el.value.trim() };
-      else out[f.k] = f.up ? el.value.trim().toUpperCase() : (f.type === 'number' ? el.value.replace(',', '.') : el.value.trim());
+      else out[f.k] = f.up ? el.value.trim().toUpperCase() : (f.type === 'number' ? numVal(el.value) : el.value.trim());
     }
     return out;
   };
@@ -1073,6 +1073,12 @@ function openForm({ title, fields, values, onSave, onDelete }) {
   const first = s.querySelector('input:not([type=file]):not([type=checkbox])');
   if (first && !values[flat[0].k]) setTimeout(() => first.focus(), 250);
 }
+// "213,21" hay "213.21" hay "$1,213.21" -> "213.21" / "1213.21"
+function numVal(s) {
+  s = String(s || '').replace(/[^\d.,-]/g, '');
+  return s.includes('.') && s.includes(',') ? s.replace(/,/g, '') : s.replace(',', '.');
+}
+
 function shrinkImage(file, max = 1400) {
   return new Promise(res => {
     const img = new Image(), url = URL.createObjectURL(file);
