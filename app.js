@@ -170,7 +170,7 @@ function render() {
   else if (a === 'trip') {
     const trip = Store.get(id);
     if (!trip) { go('#/'); return; }
-    view = ({ undefined: TripView, itinerary: Itinerary, map: PlacesMap, budget: Budget, packing: Packing, flights: Flights, hotels: Hotels, cars: Cars }[sub] || TripView)(trip);
+    view = ({ undefined: TripView, itinerary: Itinerary, map: PlacesMap, budget: Budget, packing: Packing, flights: Flights, hotels: Hotels, cars: Cars, photos: AlbumPage }[sub] || TripView)(trip);
   } else if (a === 'group' || a === 'family') view = Group();
   else view = Home();
 
@@ -276,6 +276,7 @@ function TripView(trip) {
     ['packing', 'Packing list', 'list-checks', `${packs.filter(p => p.data.packed).length}/${packs.length} ${t('packed')}`, '#8b5cf6'],
     ['flights', 'Transportation', 'plane', `${Store.list('flight', id).length} ${t('flights')} · ${Store.list('car', id).length} ${t('cars')}`, '#0a3d91'],
     ['hotels', 'Hotels', 'bed-double', `${Store.list('hotel', id).length} ${t('bookings')}`, '#0891b2'],
+    ['photos', 'Photos', 'image', t('%d photos', Store.list('photo', id).length), '#6c8fb8'],
   ];
   const nextUp = items.filter(i => !i.data.done && parseD(i.data.start) >= sod(new Date())).sort((a, b) => a.data.start.localeCompare(b.data.start)).slice(0, 3);
   const html = `<section class="th">
@@ -1107,13 +1108,14 @@ function sampleTrip() {
 // ---------- Sự kiện ----------
 document.addEventListener('click', async e => {
   if (e.target.closest('a[href]')) return;
-  const el = e.target.closest('[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person],[data-year]');
+  const el = e.target.closest('[data-photo],[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person],[data-year]');
   if (!el || el.closest('.sheet')) return;
   const trip = route[0] === 'trip' ? Store.get(route[1]) : null;
   const sub = route[2];
   const ds = el.dataset;
   if (ds.year) { homeYear = homeYear === ds.year ? null : ds.year; return render(); }
   if (ds.go) return go(ds.go);
+  if (ds.photo) return photoViewer(trip, ds.photo);
   if (ds.setlang) { setLang(ds.setlang); return render(); }
   if (ds.day !== undefined) { selDay = ds.day || null; return render(); }
   if (ds.addDay) return activityForm(trip, null, ds.addDay);

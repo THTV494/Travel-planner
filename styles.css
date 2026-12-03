@@ -747,3 +747,24 @@ body.photo-bg .tile { background: rgba(255,255,255,.92); }
 .te-sug span { display: grid; min-width: 0; }
 .te-sug b { font-size: 15px; }
 .te-sug small { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Album ảnh chung */
+.al-head { display: flex; gap: 12px; align-items: center; }
+.al-head label.btn { white-space: nowrap; cursor: pointer; }
+.al-head label.btn.disabled { opacity: .5; pointer-events: none; }
+.al-status:empty { display: none; }
+.al-status { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.al-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border-radius: 14px; overflow: hidden; }
+.al-cell { aspect-ratio: 1; padding: 0; border: 0; background: rgba(255,255,255,.25); cursor: pointer; overflow: hidden; }
+.al-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.al-cell img:not([src]) { visibility: hidden; }
+.pv-bg { background: #000 !important; }
+.pv { position: fixed; inset: 0; display: flex; flex-direction: column; color: #fff; }
+.pv-top { display: flex; gap: 10px; align-items: center; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; position: relative; z-index: 2; }
+.pv-cap { display: grid; text-align: center; line-height: 1.25; }
+.pv-cap small { opacity: .7; font-size: 12px; }
+.pv-img { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
+.pv-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.pv-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 50%; width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; }
+.pv-nav.l { left: 10px; } .pv-nav.r { right: 10px; }
+.pv-nav[hidden], .pv-del[hidden] { display: none; }
