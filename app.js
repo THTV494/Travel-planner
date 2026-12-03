@@ -398,7 +398,7 @@ function drawMap(points, center, people) {
   if (!el || !window.L) { if (el) el.innerHTML = `<div class="empty small">${esc(t('Connect to the internet to load the forecast.').replace(/.*/, 'Map unavailable offline'))}</div>`; return; }
   let st = keepMaps[key];
   if (!st || st.el !== el) {
-    const map = L.map(el, { zoomControl: false, attributionControl: true }).setView(center || [16.05, 108.2], center ? 12 : 5);
+    const map = L.map(el, { zoomControl: false, attributionControl: true }).setView(center || [47.61, -122.33], center ? 12 : 9);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     st = keepMaps[key] = { el, map, layer: L.layerGroup().addTo(map), fitted: false, markers: {}, remove() { map.remove(); } };
   }

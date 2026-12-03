@@ -190,6 +190,14 @@ language sql security definer stable set search_path = public as $$
 $$;
 grant execute on function public.group_name() to anon, authenticated;
 
+-- Quyền truy cập bảng cho người dùng đã đăng nhập (dự án Supabase mới không tự cấp)
+grant usage on schema public to anon, authenticated;
+grant select on public.families to authenticated;
+grant select, update, delete on public.members to authenticated;
+grant select, insert, update, delete on public.items to authenticated;
+grant select, insert, update, delete on public.locations to authenticated;
+revoke all on public.group_admin from anon, authenticated;
+
 -- Cập nhật tức thời cho mọi máy trong nhóm
 do $$
 begin
