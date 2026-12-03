@@ -37,7 +37,7 @@ function bgCSS(bg, seed) {
 const tripBg = trip => bgCSS(trip.data.bg, trip.data.destination || trip.data.name);
 
 // Ảnh nền: chỉ ảnh phong cảnh của thành phố (không lấy ảnh người)
-const NOT_SCENE = /portrait|headshot|selfie|\bface\b|\bmask|people|person|\bman\b|\bwoman\b|\bboy\b|\bgirl\b|minister|president|politician|mayor|governor|actor|actress|singer|player|athlete|press|conference|interview|meeting|speech|protest|court|trial|wedding|ceremony|award|signing|visit|official|\bmr\b|\bmrs\b|\bms\b|\bdr\b|logo|flag|coat.of.arms|seal|emblem|map|locator|diagram|chart|poster|cover|document|\d{3,}x\d{3,}/i;
+const NOT_SCENE = /portrait|headshot|selfie|\bface\b|\bmask|people|person|\bman\b|\bwoman\b|\bboy\b|\bgirl\b|minister|president|politician|mayor|governor|actor|actress|singer|player|athlete|press|conference|interview|meeting|speech|protest|court|trial|wedding|ceremony|award|signing|visit|official|\bmr\b|\bmrs\b|\bms\b|\bdr\b|logo|flag|coat.of.arms|seal|emblem|map|karte|carte|mapa|locator|location|route|railway|\brail|metro|subway|\bline\b|\bplan\b|atlas|relief|topograph|satellite|district|province|county|boundar|admin|division|montage|collage|diagram|chart|poster|cover|document|\d{3,}x\d{3,}/i;
 const wq = async (host, params) => {
   const u = `https://${host}/w/api.php?action=query&format=json&origin=*&` + Object.entries(params).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
   return (await fetch(u)).json();
@@ -46,7 +46,7 @@ const Photos = {
   mem: {},
   place: q => String(q || '').split(',')[0].trim(),
   thumb: url => url.replace(/\/(\d+)px-/, '/330px-'),
-  scene: (name, w, h) => !NOT_SCENE.test(decodeURIComponent(String(name || '')).replace(/[_-]/g, ' ')) && (!w || w >= h * 1.15),
+  scene: (name, w, h) => /\.jpe?g$/i.test(String(name || '')) && !NOT_SCENE.test(decodeURIComponent(String(name || '')).replace(/[_-]/g, ' ')) && (!w || w >= h * 1.15),
   // Tên thành phố (tiếng Việt hay tiếng Anh) -> bài Wikipedia tiếng Anh về địa danh đó
   async resolve(q) {
     const k = 'r:' + q.toLowerCase(); if (k in this.mem) return this.mem[k];
