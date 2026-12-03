@@ -1,7 +1,7 @@
 {
-  "name": "Hành Trình",
-  "short_name": "Hành Trình",
-  "description": "Kế hoạch du lịch cho cả gia đình",
+  "name": "Travel Planner",
+  "short_name": "Travel Planner",
+  "description": "Kế hoạch du lịch cho cả gia đình – Family travel planner",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

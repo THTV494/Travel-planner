@@ -1,4 +1,4 @@
--- Hành Trình: cơ sở dữ liệu cho nhóm gia đình.
+-- Travel Planner: cơ sở dữ liệu cho nhóm gia đình.
 -- Dán toàn bộ file này vào Supabase → SQL Editor → New query → Run.
 -- Chạy lại nhiều lần cũng không sao.
 

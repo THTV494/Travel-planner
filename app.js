@@ -1,4 +1,4 @@
-// Hành Trình – web app kế hoạch du lịch cho gia đình
+// Travel Planner – web app kế hoạch du lịch cho gia đình
 'use strict';
 
 // ---------- Tiện ích ----------
@@ -162,7 +162,7 @@ function Home() {
   const html = `
   <section class="hero">
     <div class="hero-top">
-      <div class="brand">${icon('plane-takeoff')} Hành Trình</div>
+      <div class="brand">${icon('plane-takeoff')} Travel Planner</div>
       ${syncPill()}
       <button class="pill" data-act="lang">${icon('globe', 'sm')} ${LANG.toUpperCase()}</button>
     </div>
