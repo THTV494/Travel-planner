@@ -50,7 +50,7 @@ const catOptions = g => Object.entries(CATS[g]).map(([v, [, l]]) => ({ v, l: t(l
 function toast(msg) {
   const el = document.createElement('div');
   el.className = 'toast'; el.textContent = msg; document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2400);
+  setTimeout(() => el.remove(), Math.max(2400, String(msg).length * 70));
 }
 
 function hashCode(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) & 0xffff; return h; }
@@ -734,7 +734,7 @@ async function enterGroup(create, nameOrCode, me, btn) {
   } catch (err) {
     console.error(err);
     const m = String((err && err.message) || '');
-    toast(m.includes('code_not_found') ? biText('Sai mã truy cập', 'Wrong access code') : !navigator.onLine ? biText('Cần có mạng để vào nhóm', 'You need internet to join') : biText('Có lỗi, thử lại nhé', 'Something went wrong'));
+    toast(m.includes('code_not_found') ? biText('Sai mã truy cập', 'Wrong access code') : !navigator.onLine ? biText('Cần có mạng để vào nhóm', 'You need internet to join') : biText('Có lỗi, thử lại nhé', 'Something went wrong') + (m ? ' — ' + m.slice(0, 120) : ''));
     if (btn) btn.disabled = false;
   }
 }
