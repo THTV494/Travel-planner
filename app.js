@@ -443,8 +443,7 @@ function drawMap(points, center, people) {
   let st = keepMaps[key];
   if (!st || st.el !== el) {
     const map = L.map(el, { zoomControl: false, attributionControl: true }).setView(center || [39.5, -98.35], center ? 12 : 3);
-    // Nền bản đồ sáng, gọn kiểu Apple Maps (CARTO Voyager)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     st = keepMaps[key] = { el, map, layer: L.layerGroup().addTo(map), fitted: false, markers: {}, remove() { map.remove(); } };
   }
   st.layer.clearLayers(); st.markers = {};
@@ -822,7 +821,7 @@ function Group() {
     <div class="card stack"><h3>${icon('settings')} ${esc(t('Settings'))}</h3>
       <div class="btn-row"><button class="btn ${LANG === 'vi' ? '' : 'ghost'}" data-setlang="vi">Tiếng Việt</button><button class="btn ${LANG === 'en' ? '' : 'ghost'}" data-setlang="en">English</button></div>
       <button class="btn ghost block" data-act="admin">${icon('star', 'sm')} ${esc(Store.adminCode ? t('Admin settings') : t('Admin login'))}</button>
-      <div class="small muted">${esc(t('Weather data by Open-Meteo.com'))} · Map © OpenStreetMap, CARTO</div></div>
+      <div class="small muted">${esc(t('Weather data by Open-Meteo.com'))} · Map © OpenStreetMap</div></div>
     <button class="btn danger block" data-act="fam-leave">${icon('log-out')} ${esc(t('Leave group'))}</button>
   </main>`;
   return {
