@@ -1,4 +1,4 @@
-// Lưu trữ offline (IndexedDB) + đồng bộ với Supabase cho cả gia đình.
+// Lưu trữ offline (IndexedDB) + đồng bộ với Supabase cho cả nhóm.
 // Mỗi thứ (chuyến đi, hoạt động, khoản chi…) là một "item": {id, kind, trip_id, data, deleted, updated_at}
 // Ghi vào máy trước, đẩy lên máy chủ khi có mạng. Xung đột: bản sửa sau cùng thắng.
 
@@ -163,8 +163,11 @@ const Store = {
     const row = Array.isArray(fam) ? fam[0] : fam;
     this.family = { id: row.id, name: row.name, code: row.code };
     this.me.name = memberName;
-    // Đưa toàn bộ dữ liệu đang có trên máy lên nhóm
-    Object.keys(this.items).forEach(id => this.pending.add(id));
+    // Mỗi nhóm có dữ liệu riêng: bắt đầu sạch rồi tải dữ liệu của nhóm về
+    if (this._channel) { this.sb.removeChannel(this._channel); this._channel = null; }
+    this.members = []; this.locations = [];
+    this.items = {};
+    this.pending.clear();
     this.lastPull = null;
     this.persist();
     this.sync();
@@ -180,6 +183,7 @@ const Store = {
     } catch (e) { console.warn(e); }
     if (this._channel) { this.sb.removeChannel(this._channel); this._channel = null; }
     this.family = null; this.members = []; this.locations = []; this.pending.clear(); this.lastPull = null;
+    this.items = {};
     this.persist(); this.setStatus();
   },
 

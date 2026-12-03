@@ -1,4 +1,4 @@
-// Travel Planner – web app kế hoạch du lịch cho gia đình
+// Travel Planner – web app kế hoạch du lịch cho nhóm bạn đi chung
 'use strict';
 
 // ---------- Tiện ích ----------
@@ -93,7 +93,7 @@ function syncPill() {
   const s = Store.status;
   const label = { local: t('Personal mode – data stays on this device'), offline: t('Offline – changes will sync later'), syncing: t('Syncing…'), synced: t('Synced'), error: t('Something went wrong') }[s];
   const short = { local: 'Offline', offline: 'Offline', syncing: '…', synced: t('Synced'), error: '!' }[s];
-  return `<button class="sync ${s}" data-act="family" title="${esc(label)}"><i></i>${esc(Store.family ? short : t('Family'))}</button>`;
+  return `<button class="sync ${s}" data-act="family" title="${esc(label)}"><i></i>${icon('users', 'sm')} ${esc(Store.family ? (s === 'synced' ? String(Store.members.length || '') : short) : t('Group'))}</button>`;
 }
 
 function render() {
@@ -101,12 +101,13 @@ function render() {
   route = (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
   const [a, id, sub] = route;
   let view;
-  if (!a) view = Home();
+  if (!Store.family) view = Gate();
+  else if (!a) view = Home();
   else if (a === 'trip') {
     const trip = Store.get(id);
     if (!trip) { go('#/'); return; }
     view = ({ undefined: TripView, itinerary: Itinerary, map: PlacesMap, budget: Budget, packing: Packing, flights: Flights, hotels: Hotels }[sub] || TripView)(trip);
-  } else if (a === 'family') view = Family();
+  } else if (a === 'group' || a === 'family') view = Group();
   else view = Home();
 
   // Giữ bản đồ cũ nếu vẫn ở cùng trang
@@ -582,57 +583,100 @@ function tripForm(trip) {
   });
 }
 
-// ---------- Gia đình ----------
-function Family() {
-  const fam = Store.family;
-  let body;
-  if (!Store.configured) {
-    body = `<div class="card">${empty('users', t('Sync is not set up yet.'), LANG === 'vi' ? 'Cần kết nối máy chủ Supabase để cả nhà dùng chung. Hiện app vẫn chạy bình thường trên máy này.' : 'A Supabase server is needed to share with family. The app still works on this device.')}</div>`;
-  } else if (!fam) {
-    body = `<div class="card stack"><h3>${icon('users')} ${esc(t('Create family group'))}</h3>
-        <label class="field"><span>${esc(t('Family name'))}</span><input id="f-name" placeholder="${LANG === 'vi' ? 'Nhà Oak' : 'The Oaks'}"></label>
-        <label class="field"><span>${esc(t('Your name'))}</span><input id="f-me" value="${esc(Store.me.name)}"></label>
-        <button class="btn coral block" data-act="fam-create">${esc(t('Create'))}</button></div>
-      <div class="card stack"><h3>${icon('share-2')} ${esc(t('Join with code'))}</h3>
-        <label class="field"><span>${esc(t('Family code'))}</span><input id="j-code" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.1em" maxlength="8" value="${esc(Install.pendingCode())}"></label>
-        <label class="field"><span>${esc(t('Your name'))}</span><input id="j-me" value="${esc(Store.me.name)}"></label>
-        <button class="btn block" data-act="fam-join">${esc(t('Join'))}</button></div>`;
-  } else {
-    const locs = Store.locations;
-    const people = Store.members.map(m => ({ ...m, loc: locs.find(l => l.user_id === m.user_id) }));
-    body = `<div class="card stack"><div class="small muted">${esc(t('Family code'))}</div><div class="code-box">${esc(fam.code)}</div>
-        <div class="small muted">${esc(t('Share this code with family members so they can join.'))}</div>
-        <div class="btn-row"><button class="btn coral" data-act="invite">${icon('share-2', 'sm')} ${esc(t('Invite family'))}</button><button class="btn ghost" data-act="copy-code">${icon('copy', 'sm')} ${esc(t('Copy'))}</button></div></div>
-      <div class="sec-title">${esc(t('Where is everyone?'))}</div>
-      <div id="map" class="map tall"></div>
-      <div class="card"><label class="row"><span class="grow"><b>${esc(t('Share my location'))}</b><div class="small muted">${esc(t('Your location is shared only while the app is open.'))}</div>${Store.locationError === 'denied' ? `<div class="small" style="color:var(--red)">${esc(t('Location access denied'))}</div>` : ''}</span>
-        <input type="checkbox" id="share-loc" ${Store.sharing ? 'checked' : ''} style="width:26px;height:26px"></label></div>
-      <div class="list-h">${esc(t('Members'))}</div>
-      <div class="list">${people.map(p => `<div class="li ${p.loc ? 'tap' : ''}" ${p.loc ? `data-focus-person="${p.user_id}"` : ''}><span class="avatar" style="background:${esc(p.color || '#216bd9')}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>
-        <div class="grow"><div class="title">${esc(p.name)}${p.user_id === Store.userId ? ` <span class="sub">(${esc(t('you'))})</span>` : ''}</div><div class="sub">${p.loc ? icon('map-pin', 'sm') + ' ' + esc(fmt.ago(new Date(p.loc.updated_at).getTime())) : esc(t('No location yet'))}</div></div>
-        ${p.user_id === Store.userId ? `<button class="btn-i" data-act="edit-me" style="color:var(--blue2)">${icon('pencil', 'sm')}</button>` : ''}</div>`).join('')}</div>
-      <button class="btn danger block" data-act="fam-leave">${icon('log-out')} ${esc(t('Leave family group'))}</button>`;
-  }
-  const html = `${bar(t('Family'), `<span class="spacer"></span>`)}
-  <section class="hero compact"><div class="row"><span class="grow"><h2 style="margin:0">${esc(fam ? fam.name : t('Family group'))}</h2></span>${syncPill()}</div></section>
-  <main class="wrap stack">${body}
+
+// ---------- Màn hình chào: cần mã nhóm ----------
+const HELLO_ART = `<svg class="hello-art" viewBox="0 0 360 200" aria-hidden="true">
+  <circle cx="292" cy="54" r="30" fill="#ffd166"/>
+  <g fill="#fff" opacity=".95"><ellipse cx="70" cy="70" rx="42" ry="16"/><ellipse cx="98" cy="60" rx="26" ry="18"/><ellipse cx="240" cy="120" rx="46" ry="15"/><ellipse cx="266" cy="110" rx="24" ry="16"/></g>
+  <path d="M30 168 C 110 120, 200 190, 330 140" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round" opacity=".9"/>
+  <g transform="translate(150 62) rotate(-14)">
+    <ellipse cx="40" cy="20" rx="44" ry="13" fill="#fff"/>
+    <path d="M30 18 L6 -14 L18 -14 L52 16Z" fill="#ff8a65"/><path d="M30 24 L10 52 L22 52 L52 26Z" fill="#ff8a65"/>
+    <path d="M-2 18 L-10 2 L0 2 L10 16Z" fill="#ff8a65"/>
+    <circle cx="58" cy="17" r="3.2" fill="#5b8cff"/><circle cx="68" cy="17" r="3.2" fill="#5b8cff"/><circle cx="48" cy="17" r="3.2" fill="#5b8cff"/>
+    <path d="M78 20 Q86 20 84 14" fill="none" stroke="#5b8cff" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>`;
+function Gate() {
+  const code = Install.pendingCode();
+  const html = `<section class="hello">
+    ${HELLO_ART}
+    <h1>Travel Planner</h1>
+    <p>${esc(t('Plan trips together with your friends'))}</p>
+  </section>
+  <main class="wrap stack gate">
+    ${!Store.configured ? `<div class="card">${empty('wifi-off', t('Sync is not set up yet.'))}</div>` : `
+    <div class="card stack">
+      <h3>${icon('ticket')} ${esc(t('Enter your group code'))}</h3>
+      <div class="small muted" style="margin-top:-6px">${esc(t('Ask the trip organiser for the 8-character code.'))}</div>
+      <input id="g-code" class="code-input" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="ABCD2345" value="${esc(code)}" aria-label="${esc(t('Group code'))}">
+      <label class="field"><span>${esc(t('Your name'))}</span><input id="g-me" value="${esc(Store.me.name)}" placeholder="${esc(t('e.g. Lan'))}" autocomplete="given-name"></label>
+      <button class="btn coral block big" data-act="g-join">${icon('sparkles', 'sm')} ${esc(t('Let\'s go!'))}</button>
+    </div>
+    <details class="card gate-create"><summary>${esc(t('Organising a trip? Create a new group'))}</summary>
+      <div class="stack" style="margin-top:12px">
+        <label class="field"><span>${esc(t('Group name'))}</span><input id="c-name" placeholder="${esc(t('e.g. Da Nang 2027 crew'))}"></label>
+        <label class="field"><span>${esc(t('Your name'))}</span><input id="c-me" value="${esc(Store.me.name)}"></label>
+        <button class="btn block" data-act="g-create">${esc(t('Create group'))}</button>
+        <div class="small muted">${esc(t('Only people already in a group can create new groups.'))}</div>
+      </div></details>`}
+  </main>`;
+  return { html, mount() { const i = $('#g-code'); if (i) i.oninput = () => { i.value = i.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); }; } };
+}
+
+// ---------- Trang nhóm ----------
+function Group() {
+  const g = Store.family;
+  const locs = Store.locations;
+  const people = Store.members.map(m => ({ ...m, loc: locs.find(l => l.user_id === m.user_id) }));
+  const html = `${bar(t('Group'), `<span class="spacer"></span>`)}
+  <section class="hero compact"><div class="row"><span class="grow"><div class="small" style="opacity:.85">${esc(t('Your group'))}</div><h2 style="margin:2px 0 0">${esc(g.name)}</h2></span>${syncPill()}</div></section>
+  <main class="wrap stack">
+    <div class="card stack"><div class="small muted">${esc(t('Group code'))}</div><div class="code-box">${esc(g.code)}</div>
+      <div class="small muted">${esc(t('Send this code to friends so they can join the trip.'))}</div>
+      <div class="btn-row"><button class="btn coral" data-act="invite">${icon('share-2', 'sm')} ${esc(t('Invite friends'))}</button><button class="btn ghost" data-act="copy-code">${icon('copy', 'sm')} ${esc(t('Copy'))}</button></div></div>
+    <div class="sec-title">${esc(t('Where is everyone?'))}</div>
+    <div id="map" class="map tall"></div>
+    <div class="card"><label class="row"><span class="grow"><b>${esc(t('Share my location'))}</b><div class="small muted">${esc(t('Your location is shared only while the app is open.'))}</div>${Store.locationError === 'denied' ? `<div class="small" style="color:var(--red)">${esc(t('Location access denied'))}</div>` : ''}</span>
+      <input type="checkbox" class="switch" id="share-loc" ${Store.sharing ? 'checked' : ''}></label></div>
+    <div class="list-h">${esc(t('Members'))} · ${people.length}</div>
+    <div class="list">${people.map(p => `<div class="li ${p.loc ? 'tap' : ''}" ${p.loc ? `data-focus-person="${p.user_id}"` : ''}><span class="avatar" style="background:${esc(p.color || '#5b8cff')}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>
+      <div class="grow"><div class="title">${esc(p.name)}${p.user_id === Store.userId ? ` <span class="sub">(${esc(t('you'))})</span>` : ''}</div><div class="sub">${p.loc ? icon('map-pin', 'sm') + ' ' + esc(fmt.ago(new Date(p.loc.updated_at).getTime())) : esc(t('No location yet'))}</div></div>
+      ${p.user_id === Store.userId ? `<button class="btn-i" data-act="edit-me" style="color:var(--blue2)">${icon('pencil', 'sm')}</button>` : ''}</div>`).join('')}</div>
     <div class="card stack"><h3>${icon('settings')} ${esc(t('Settings'))}</h3>
       <div class="btn-row"><button class="btn ${LANG === 'vi' ? '' : 'ghost'}" data-setlang="vi">Tiếng Việt</button><button class="btn ${LANG === 'en' ? '' : 'ghost'}" data-setlang="en">English</button></div>
+      <div class="btn-row"><button class="btn ghost" data-act="switch-join">${icon('ticket', 'sm')} ${esc(t('Join another group'))}</button><button class="btn ghost" data-act="switch-create">${icon('plus', 'sm')} ${esc(t('New group'))}</button></div>
       <div class="small muted">${esc(t('Weather data by Open-Meteo.com'))} · Map © OpenStreetMap</div></div>
+    <button class="btn danger block" data-act="fam-leave">${icon('log-out')} ${esc(t('Leave group'))}</button>
   </main>`;
   return {
     html, mount() {
       const share = $('#share-loc');
       if (share) share.onchange = e => Store.setSharing(e.target.checked);
-      if (fam && $('#map')) {
-        const people = Store.locations.filter(l => l.lat != null && Store.members.some(m => m.user_id === l.user_id)).map(l => {
-          const m = Store.members.find(x => x.user_id === l.user_id) || l;
-          return { id: l.user_id, lat: l.lat, lon: l.lon, name: m.name, color: m.color || '#216bd9', initial: (m.name || '?').slice(0, 1).toUpperCase(), when: fmt.ago(new Date(l.updated_at).getTime()) };
-        });
-        drawMap([], null, people);
-      }
+      const pts = Store.locations.filter(l => l.lat != null && Store.members.some(m => m.user_id === l.user_id)).map(l => {
+        const m = Store.members.find(x => x.user_id === l.user_id) || l;
+        return { id: l.user_id, lat: l.lat, lon: l.lon, name: m.name, color: m.color || '#5b8cff', initial: (m.name || '?').slice(0, 1).toUpperCase(), when: fmt.ago(new Date(l.updated_at).getTime()) };
+      });
+      drawMap([], null, pts);
     },
   };
+}
+async function enterGroup(create, nameOrCode, me, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    if (!Store.me.color || Store.me.color === '#216bd9') Store.me.color = COLORS[Math.floor(Math.random() * COLORS.length)];
+    if (create) await Store.createFamily(nameOrCode || t('My group'), me); else await Store.joinFamily(nameOrCode, me);
+    Install.clearCode();
+    closeSheet();
+    go('#/');
+    render();
+    toast(t('Welcome to %@!', Store.family.name));
+  } catch (err) {
+    console.error(err);
+    const m = String((err && err.message) || '');
+    toast(m.includes('code_not_found') ? t('Code not found') : m.includes('not_allowed') ? t('Only people already in a group can create new groups.') : !navigator.onLine ? t('You need internet to join a group.') : t('Something went wrong'));
+    if (btn) btn.disabled = false;
+  }
 }
 
 // ---------- Form chung ----------
@@ -782,7 +826,7 @@ document.addEventListener('click', async e => {
   switch (ds.act) {
     case 'back': return back();
     case 'lang': setLang(LANG === 'vi' ? 'en' : 'vi'); return render();
-    case 'family': return go('#/family');
+    case 'family': return go('#/group');
     case 'new-trip': return tripForm(null);
     case 'edit-trip': return tripForm(trip);
     case 'del-trip': if (el.dataset.armed) { Store.remove(trip.id); go('#/'); } else { el.dataset.armed = 1; el.style.background = 'var(--red)'; el.style.color = '#fff'; el.innerHTML = `${icon('trash-2')} ${esc(t('Delete this trip?'))}`; toast(t('All plans, tickets and expenses of this trip will be deleted.')); } return;
@@ -797,24 +841,24 @@ document.addEventListener('click', async e => {
     case 'install': return Install.show(true);
     case 'invite': { const r = await Install.shareInvite(Store.family.code, Store.family.name); if (r === 'copied') toast(t('Invite link copied')); return; }
     case 'copy-code': try { await navigator.clipboard.writeText(Store.family.code); toast(t('Copied')); } catch { toast(Store.family.code); } return;
-    case 'fam-create': case 'fam-join': {
-      const create = ds.act === 'fam-create';
-      const me = $(create ? '#f-me' : '#j-me').value.trim();
-      const val = $(create ? '#f-name' : '#j-code').value.trim();
-      if (!me) return $(create ? '#f-me' : '#j-me').focus();
-      if (!val && !create) return $('#j-code').focus();
-      el.disabled = true;
-      try {
-        if (!Store.me.color || Store.me.color === '#216bd9') Store.me.color = COLORS[Math.floor(Math.random() * COLORS.length)];
-        if (create) await Store.createFamily(val || (LANG === 'vi' ? 'Gia đình' : 'Family'), me); else await Store.joinFamily(val, me);
-        Install.clearCode();
-        render();
-      } catch (err) { console.error(err); toast(String(err.message || '').includes('code_not_found') ? t('Code not found') : t('Something went wrong')); el.disabled = false; }
-      return;
+    case 'g-join': {
+      const code = $('#g-code').value.trim(), me = $('#g-me').value.trim();
+      if (code.length < 6) return $('#g-code').focus();
+      if (!me) return $('#g-me').focus();
+      return enterGroup(false, code, me, el);
     }
+    case 'g-create': {
+      const me = $('#c-me').value.trim();
+      if (!me) return $('#c-me').focus();
+      return enterGroup(true, $('#c-name').value.trim(), me, el);
+    }
+    case 'switch-join':
+      return openForm({ title: t('Join another group'), values: { code: '', me: Store.me.name }, fields: [{ k: 'code', l: 'Group code', req: true, up: true }, { k: 'me', l: 'Your name', req: true }], onSave: v => enterGroup(false, v.code, v.me) });
+    case 'switch-create':
+      return openForm({ title: t('New group'), values: { name: '', me: Store.me.name }, fields: [{ k: 'name', l: 'Group name', req: true }, { k: 'me', l: 'Your name', req: true }], onSave: v => enterGroup(true, v.name, v.me) });
     case 'fam-leave':
-      if (el.dataset.armed) { Store.setSharing(false); await Store.leaveFamily(); render(); }
-      else { el.dataset.armed = 1; el.style.background = 'var(--red)'; el.style.color = '#fff'; el.innerHTML = esc(t('Leave this family group?')); toast(t('Trips on this device will stay, but you will stop syncing with the family.')); }
+      if (el.dataset.armed) { Store.setSharing(false); await Store.leaveFamily(); go('#/'); render(); }
+      else { el.dataset.armed = 1; el.style.background = 'var(--red)'; el.style.color = '#fff'; el.innerHTML = esc(t('Leave this group?')); toast(t('You will need the code again to come back.')); }
       return;
     case 'edit-me':
       return openForm({ title: t('Your name'), values: { name: Store.me.name, color: Store.me.color }, fields: [{ k: 'name', l: 'Your name', req: true }, { k: 'color', l: 'Color', type: 'select', opts: COLORS.map((c, i) => ({ v: c, l: ['Xanh dương', 'Cam', 'Xanh lá', 'Tím', 'Hồng', 'Xanh ngọc', 'Vàng', 'Xám'][i] })) }], onSave: v => Store.updateMe(v.name, v.color) });
@@ -829,7 +873,6 @@ window.addEventListener('hashchange', () => { selDay = null; closeSheet(); windo
   const obs = new MutationObserver(() => { if (!sheetEl && Store._dirty) { Store._dirty = false; queueRender(); } });
   obs.observe(document.body, { childList: true });
   await Store.init();
-  if (Install.pendingCode() && !Store.family && !location.hash) location.hash = '#/family';
   render();
   Install.show();
   if (Store.sharing && Store.family) Store.startLocation();

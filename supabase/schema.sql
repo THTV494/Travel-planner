@@ -1,4 +1,4 @@
--- Travel Planner: cơ sở dữ liệu cho nhóm gia đình.
+-- Travel Planner: cơ sở dữ liệu cho nhóm bạn đi chung.
 -- Dán toàn bộ file này vào Supabase → SQL Editor → New query → Run.
 -- Chạy lại nhiều lần cũng không sao.
 
@@ -101,11 +101,16 @@ declare
   c text;
 begin
   if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  -- Chỉ thành viên của một nhóm có sẵn mới được tạo nhóm mới (trừ nhóm đầu tiên)
+  if exists (select 1 from public.families)
+     and not exists (select 1 from public.members where user_id = auth.uid()) then
+    raise exception 'not_allowed';
+  end if;
   loop
     c := public.new_family_code();
     exit when not exists (select 1 from public.families where code = c);
   end loop;
-  insert into public.families (name, code) values (coalesce(nullif(trim(p_name), ''), 'Gia đình'), c) returning * into fam;
+  insert into public.families (name, code) values (coalesce(nullif(trim(p_name), ''), 'Nhóm'), c) returning * into fam;
   insert into public.members (family_id, user_id, name, color) values (fam.id, auth.uid(), p_member, p_color);
   return next fam;
 end $$;

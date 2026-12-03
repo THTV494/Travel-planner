@@ -72,8 +72,8 @@ const Install = (() => {
     el.innerHTML = `<div class="ig" role="dialog" aria-modal="true" aria-labelledby="ig-t">
       <div class="ig-head"><img src="icon-180.png" alt="" class="ig-icon"><div><h2 id="ig-t">${L('Cài Travel Planner lên điện thoại', 'Install Travel Planner')}</h2>
         <p>${L('Miễn phí, chỉ mất 10 giây. Sau đó app mở như ứng dụng thật và dùng được cả khi không có mạng.', 'Free, takes 10 seconds. It then opens like a real app and works offline.')}</p></div></div>
-      ${code ? `<div class="ig-code"><div>${L('Bạn được mời vào nhóm gia đình. Hãy nhớ mã này:', 'You were invited to a family group. Remember this code:')}</div><b>${esc(code)}</b>
-        <small>${L('Sau khi cài, mở app → nút <b>Gia đình</b> → <b>Tham gia bằng mã</b>.', 'After installing, open the app → <b>Family</b> → <b>Join with code</b>.')}</small>
+      ${code ? `<div class="ig-code"><div>${L('Bạn được mời vào nhóm đi chơi. Hãy nhớ mã này:', 'You were invited to a trip group. Remember this code:')}</div><b>${esc(code)}</b>
+        <small>${L('Sau khi cài, mở app từ màn hình chính và nhập mã này.', 'After installing, open the app from your home screen and enter this code.')}</small>
         <button type="button" class="ig-copy">${L('Sao chép mã', 'Copy code')}</button></div>` : ''}
       <ol class="ig-steps">${steps().map(([h, p, art], i) => `<li><span class="ig-n">${i + 1}</span><div><b>${h}</b><p>${p}</p>${art}</div></li>`).join('')}</ol>
       <button type="button" class="btn ghost block ig-later">${L('Để sau, dùng trên trình duyệt', 'Later, use in the browser')}</button>
@@ -91,8 +91,8 @@ const Install = (() => {
 
   async function shareInvite(code, familyName) {
     const url = inviteLink(code);
-    const text = L(`Mời bạn vào nhóm "${familyName}" trên Travel Planner. Mở link bằng Safari rồi làm theo hướng dẫn. Mã gia đình: ${code}`,
-      `Join "${familyName}" on Travel Planner. Open the link in Safari and follow the guide. Family code: ${code}`);
+    const text = L(`Mời bạn vào nhóm "${familyName}" trên Travel Planner ✈️ Mở link bằng Safari rồi làm theo hướng dẫn. Mã nhóm: ${code}`,
+      `Join "${familyName}" on Travel Planner ✈️ Open the link in Safari and follow the guide. Group code: ${code}`);
     if (navigator.share) {
       try { await navigator.share({ title: 'Travel Planner', text, url }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
     }
