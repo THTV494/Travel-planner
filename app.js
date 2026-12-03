@@ -1215,5 +1215,12 @@ window.addEventListener('hashchange', () => { selDay = null; closeSheet(); windo
     if (document.visibilityState === 'visible') { Store.sync(); if (Store.sharing && Store.family) { Store.startLocation(); Store._lastSent = 0; } }
     else Store.stopLocation();
   });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    // Có bản mới thì tự tải lại, không cần tắt app mở lại
+    const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !reloaded && !document.querySelector('.sheet-bg')) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+  }
 })();
