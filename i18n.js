@@ -210,6 +210,8 @@ const VI = {
 "you": "bạn",
 "Location access denied": "Không được phép truy cập vị trí",
 "Copied": "Đã sao chép",
+"Invite family": "Mời người nhà",
+"Invite link copied": "Đã sao chép link mời",
 "Copy": "Sao chép",
 "Add to Home Screen": "Thêm vào màn hình chính",
 "In Safari, tap Share then “Add to Home Screen” to use it like an app.": "Trong Safari, bấm Chia sẻ rồi chọn “Add to Home Screen” (Thêm vào MH chính) để dùng như một app.",

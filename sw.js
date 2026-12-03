@@ -1,6 +1,6 @@
 // Lưu sẵn app để mở được khi không có mạng
-const VERSION = 'ht-v2';
-const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'icons.js', 'i18n.js', 'store.js', 'app.js',
+const VERSION = 'ht-v3';
+const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'icons.js', 'i18n.js', 'store.js', 'install.js', 'app.js',
   'vendor/supabase.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -176,7 +176,7 @@ function Home() {
     ${next ? featured(next) : ''}
     ${upcoming.length > 1 ? `<div class="sec-title">${esc(t('Upcoming'))}</div>${upcoming.slice(1).map(tripRow).join('')}` : ''}
     ${past.length ? `<div class="sec-title">${esc(t('Past trips'))}</div>${past.map(tripRow).join('')}` : ''}
-    ${!standalone ? `<div class="card small muted row">${icon('share-2')}<div><b>${esc(t('Add to Home Screen'))}</b><br>${esc(t('In Safari, tap Share then “Add to Home Screen” to use it like an app.'))}</div></div>` : ''}
+    ${!standalone ? `<div class="card small muted row tap" data-act="install">${icon('share-2')}<div class="grow"><b>${esc(t('Add to Home Screen'))}</b><br>${esc(t('In Safari, tap Share then “Add to Home Screen” to use it like an app.'))}</div>${icon('chevron-right', 'sm')}</div>` : ''}
   </main>
   <button class="fab" data-act="new-trip" aria-label="${esc(t('New trip'))}">${icon('plus')}</button>`;
   return { html };
@@ -594,7 +594,7 @@ function Family() {
         <label class="field"><span>${esc(t('Your name'))}</span><input id="f-me" value="${esc(Store.me.name)}"></label>
         <button class="btn coral block" data-act="fam-create">${esc(t('Create'))}</button></div>
       <div class="card stack"><h3>${icon('share-2')} ${esc(t('Join with code'))}</h3>
-        <label class="field"><span>${esc(t('Family code'))}</span><input id="j-code" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.1em" maxlength="8"></label>
+        <label class="field"><span>${esc(t('Family code'))}</span><input id="j-code" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.1em" maxlength="8" value="${esc(Install.pendingCode())}"></label>
         <label class="field"><span>${esc(t('Your name'))}</span><input id="j-me" value="${esc(Store.me.name)}"></label>
         <button class="btn block" data-act="fam-join">${esc(t('Join'))}</button></div>`;
   } else {
@@ -602,7 +602,7 @@ function Family() {
     const people = Store.members.map(m => ({ ...m, loc: locs.find(l => l.user_id === m.user_id) }));
     body = `<div class="card stack"><div class="small muted">${esc(t('Family code'))}</div><div class="code-box">${esc(fam.code)}</div>
         <div class="small muted">${esc(t('Share this code with family members so they can join.'))}</div>
-        <button class="btn ghost block" data-act="copy-code">${icon('copy', 'sm')} ${esc(t('Copy'))}</button></div>
+        <div class="btn-row"><button class="btn coral" data-act="invite">${icon('share-2', 'sm')} ${esc(t('Invite family'))}</button><button class="btn ghost" data-act="copy-code">${icon('copy', 'sm')} ${esc(t('Copy'))}</button></div></div>
       <div class="sec-title">${esc(t('Where is everyone?'))}</div>
       <div id="map" class="map tall"></div>
       <div class="card"><label class="row"><span class="grow"><b>${esc(t('Share my location'))}</b><div class="small muted">${esc(t('Your location is shared only while the app is open.'))}</div>${Store.locationError === 'denied' ? `<div class="small" style="color:var(--red)">${esc(t('Location access denied'))}</div>` : ''}</span>
@@ -794,6 +794,8 @@ document.addEventListener('click', async e => {
     case 'add-flight': return flightForm(trip, null);
     case 'add-hotel': return hotelForm(trip, null);
     case 'suggest': return addSuggestions(trip);
+    case 'install': return Install.show(true);
+    case 'invite': { const r = await Install.shareInvite(Store.family.code, Store.family.name); if (r === 'copied') toast(t('Invite link copied')); return; }
     case 'copy-code': try { await navigator.clipboard.writeText(Store.family.code); toast(t('Copied')); } catch { toast(Store.family.code); } return;
     case 'fam-create': case 'fam-join': {
       const create = ds.act === 'fam-create';
@@ -805,6 +807,7 @@ document.addEventListener('click', async e => {
       try {
         if (!Store.me.color || Store.me.color === '#216bd9') Store.me.color = COLORS[Math.floor(Math.random() * COLORS.length)];
         if (create) await Store.createFamily(val || (LANG === 'vi' ? 'Gia đình' : 'Family'), me); else await Store.joinFamily(val, me);
+        Install.clearCode();
         render();
       } catch (err) { console.error(err); toast(String(err.message || '').includes('code_not_found') ? t('Code not found') : t('Something went wrong')); el.disabled = false; }
       return;
@@ -826,7 +829,9 @@ window.addEventListener('hashchange', () => { selDay = null; closeSheet(); windo
   const obs = new MutationObserver(() => { if (!sheetEl && Store._dirty) { Store._dirty = false; queueRender(); } });
   obs.observe(document.body, { childList: true });
   await Store.init();
+  if (Install.pendingCode() && !Store.family && !location.hash) location.hash = '#/family';
   render();
+  Install.show();
   if (Store.sharing && Store.family) Store.startLocation();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { Store.sync(); if (Store.sharing && Store.family) { Store.startLocation(); Store._lastSent = 0; } }
