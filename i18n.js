@@ -1,5 +1,13 @@
 // Bảng dịch: khoá là tiếng Anh
 const VI = {
+"%d bookings": "%d đặt phòng",
+"%d flights": "%d chuyến bay",
+"%d with you on board": "%d chuyến có bạn đi",
+"Add flight": "Thêm chuyến bay",
+"Snap your ticket": "Chụp vé là xong",
+"Upcoming flights": "Sắp bay",
+"Past flights": "Đã bay",
+"Today": "Hôm nay",
 "Explore in Apple Maps": "Khám phá trên Apple Maps",
 "Apple Maps": "Apple Maps",
 "Type a place, then tap search": "Gõ tên địa điểm rồi bấm kính lúp",

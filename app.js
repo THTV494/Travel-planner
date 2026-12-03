@@ -110,7 +110,7 @@ const coverArt = seed => destTheme(seed).icon;
 function applyTheme(th) {
   const b = document.body;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (!th) { b.classList.remove('themed'); if (meta) meta.content = '#5b8cff'; return; }
+  if (!th) { b.classList.remove('themed'); if (meta) meta.content = '#141414'; return; }
   b.classList.add('themed');
   b.style.setProperty('--th1', th.c[0]); b.style.setProperty('--th2', th.c[1]); b.style.setProperty('--thd', th.d);
   if (meta) meta.content = th.c[0];
@@ -231,6 +231,7 @@ function Home() {
       ${syncPill()}
       <button class="pill" data-act="lang">${icon('globe', 'sm')} ${LANG.toUpperCase()}</button>
     </div>
+    <img src="mascot.png" alt="" class="home-duck">
     <h2>${esc(t('My Trips'))}</h2>
     <p>${esc(Store.family ? Store.family.name : t('Plan your next adventure'))}</p>
   </section>
@@ -632,9 +633,33 @@ function boardingPass(f) {
     ${d.photo ? `<div class="small" style="padding:0 16px 14px;color:var(--blue2)">${icon('image', 'sm')} ${esc(t('Ticket photo'))}</div>` : ''}
   </article>`;
 }
+function flightCard(f) {
+  const d = f.data, dep = parseD(d.dep), arr = parseD(d.arr);
+  const th = destTheme(d.toCity || d.to || '');
+  const past = arr && arr < new Date();
+  const days = dep ? dayDiff(new Date(), dep) : null;
+  return `<article class="fl-card tap ${past ? 'past' : ''}" data-view-flight="${f.id}">
+    <div class="fl-thumb" style="background:linear-gradient(135deg,${th.c[0]},${th.c[1]})">${th.art}<b>${esc((d.to || '').toUpperCase())}</b></div>
+    <div class="fl-body">
+      <div class="fl-route">${esc(d.fromCity || d.from || '—')} <span class="fl-arrow">→</span> ${esc(d.toCity || d.to || '—')}</div>
+      <div class="fl-when">${esc(fmt.day(dep))} · ${esc(fmt.time(dep))}${arr ? ' – ' + esc(fmt.time(arr)) : ''}</div>
+      <div class="fl-meta">${d.airline ? `<span class="fl-chip">${icon('plane', 'sm')} ${esc(d.airline)} ${esc(d.number || '')}</span>` : ''}${!past && days != null && days >= 0 ? `<span class="fl-chip yellow">${esc(days === 0 ? t('Today') : t('in %d days', days))}</span>` : ''}</div>
+      ${(d.who || []).length ? `<div class="fl-who">${d.who.map(id => avatar(id, 'sm')).join('')}<span>${esc(d.who.map(memberName).join(', '))}</span></div>` : ''}
+    </div></article>`;
+}
 function Flights(trip) {
   const list = Store.list('flight', trip.id).sort((a, b) => (a.data.dep || '').localeCompare(b.data.dep || ''));
-  return { html: `${bar(t('Flights'), addBtn('add-flight'))}<main class="wrap stack">${list.map(boardingPass).join('') || `<div class="card">${empty('plane', t('No flights yet'), t('Save your boarding passes and e-tickets here.'))}<button class="btn coral block" data-act="add-flight">${icon('plus')} ${esc(t('New flight'))}</button></div>`}</main>` };
+  const mine = list.filter(f => (f.data.who || []).includes(Store.userId));
+  const up = list.filter(f => { const a = parseD(f.data.arr || f.data.dep); return !a || a >= new Date(); });
+  const past = list.filter(f => !up.includes(f));
+  return { html: `${bar(t('Flights'), addBtn('add-flight'))}
+  <section class="fl-hero"><img src="mascot.png" alt="" class="fl-duck"><div><div class="fl-hero-t">${esc(t('%d flights', list.length))}</div><div class="fl-hero-s">${esc(t('%d with you on board', mine.length))}</div></div></section>
+  <main class="wrap stack fl-wrap">
+    <div class="fl-actions"><button class="fl-big" data-act="add-flight">${icon('plane')}<b>${esc(t('Add flight'))}</b><small>${esc(t('Snap your ticket'))}</small></button><button class="fl-big" data-go="#/trip/${trip.id}/hotels">${icon('bed-double')}<b>${esc(t('Hotels'))}</b><small>${esc(t('%d bookings', Store.list('hotel', trip.id).length))}</small></button></div>
+    ${up.length ? `<div class="sec-title">${esc(t('Upcoming flights'))}</div>${up.map(flightCard).join('')}` : ''}
+    ${!list.length ? `<div class="card">${empty('plane', t('No flights yet'), t('Save your boarding passes and e-tickets here.'))}</div>` : ''}
+    ${past.length ? `<div class="sec-title">${esc(t('Past flights'))}</div>${past.map(flightCard).join('')}` : ''}
+  </main>` };
 }
 function flightForm(trip, item) {
   const d = item ? item.data : {};
@@ -775,7 +800,7 @@ const biText = (vi, en) => LANG === 'vi' ? vi : en;
 function Gate() {
   const code = Install.pendingCode();
   const html = `<section class="hello">
-    ${HELLO_ART}
+    <img src="mascot.png" alt="" class="hello-duck">
     <div class="kicker">${icon('plane-takeoff', 'sm')} Travel Planner</div>
     <h1 id="g-name">${esc(groupName())}</h1>
     <p>${bi('Cùng nhau lên kế hoạch cho chuyến đi', 'Plan the trip together')}</p>
