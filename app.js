@@ -545,7 +545,7 @@ function expenseForm(trip, item) {
     title: item ? t('Edit expense') : t('New expense'),
     values: { title: d.title, amount: d.amount, cat: d.cat || 'food', date: d.date || (tripOngoing(trip) ? isoDate(new Date()) : trip.data.start), paidBy: payerDefault, split: Array.isArray(d.split) && d.split.length ? d.split : ids, note: d.note },
     fields: [
-      { k: 'title', l: 'Title', req: true }, { k: 'amount', l: `${t('Amount')} (USD)`, type: 'number', req: true, raw: true },
+      { k: 'title', l: 'Title', req: true }, { k: 'amount', l: `${t('Amount')} (USD)`, type: 'number', req: true, raw: true, money: true },
       { k: 'paidBy', l: 'Paid by', type: 'select', opts: Store.members.map(m => ({ v: m.user_id, l: m.name })) },
       { k: 'split', l: 'Split between', type: 'people' },
       { row: [{ k: 'cat', l: 'Category', type: 'select', opts: catOptions('expense') }, { k: 'date', l: 'Date', type: 'date' }] },
@@ -749,7 +749,7 @@ function hotelForm(trip, item) {
       { k: 'name', l: 'Hotel name', req: true }, { k: 'address', l: 'Address' }, { k: 'room', l: 'Room type' },
       { k: 'checkIn', l: 'Check-in', type: 'datetime-local' }, { k: 'checkOut', l: 'Check-out', type: 'datetime-local' },
       { row: [{ k: 'code', l: 'Confirmation code', up: true }, { k: 'phone', l: 'Phone', type: 'tel' }] },
-      { k: 'price', l: `${t('Price')} (${'USD'})`, type: 'number', raw: true },
+      { k: 'price', l: `${t('Price')} (${'USD'})`, type: 'number', raw: true, money: true },
       ...(item ? [] : [{ k: 'addExpense', l: 'Add to expenses', type: 'check' }]),
       { k: 'notes', l: 'Notes', type: 'textarea' }, { k: 'photo', l: 'Booking photo', type: 'image' },
     ],
@@ -772,7 +772,7 @@ const carDir = addr => addr ? `<a class="btn ghost" target="_blank" rel="noopene
 function carCard(c) { const d = c.data, pu = parseD(d.pickupAt), dr = parseD(d.dropoffAt);
     const days = pu && dr ? Math.max(1, Math.ceil((dr - pu) / 864e5)) : 0;
     return `<article class="card flush">
-      <div class="cover tap" data-edit="${c.id}" style="${d.photo ? `background:url('${esc(d.photo)}') center/cover` : coverStyle((d.company || '') + 'car')}">${d.photo ? '' : `<span class="art">${icon('car')}</span>`}<div><h3>${esc(d.company || t('Car rental'))}</h3>${d.car ? `<div class="small">${esc(d.car)}</div>` : ''}</div></div>
+      <div class="cover tap" data-edit="${c.id}" style="${coverStyle((d.company || '') + 'car')}"><span class="art">${icon('car')}</span><div><h3>${esc(d.company || t('Car rental'))}</h3>${d.car ? `<div class="small">${esc(d.car)}</div>` : ''}</div></div>
       <div style="padding:14px" class="stack">
         <div class="row"><div class="grow"><div class="small muted">${esc(t('Pick-up'))}</div><b>${esc(fmt.day(pu))}</b><div class="small muted">${esc(fmt.time(pu))}</div></div>
           <div style="text-align:center;color:var(--blue2)">${icon('car')}<div class="small muted">${days ? esc(t('%d days', days)) : ''}</div></div>
@@ -798,7 +798,7 @@ function carForm(trip, item) {
       { k: 'pickup', l: 'Pick-up address' }, { k: 'pickupAt', l: 'Pick-up time', type: 'datetime-local' },
       { k: 'dropoff', l: 'Drop-off address' }, { k: 'dropoffAt', l: 'Drop-off time', type: 'datetime-local' },
       { row: [{ k: 'driver', l: 'Driver' }, { k: 'phone', l: 'Phone', type: 'tel' }] },
-      { k: 'price', l: `${t('Price')} (USD)`, type: 'number' },
+      { k: 'price', l: `${t('Price')} (USD)`, type: 'number', money: true },
       ...(item ? [] : [{ k: 'addExpense', l: 'Add to expenses', type: 'check' }]),
       { k: 'who', l: 'Who is riding', type: 'people' }, { k: 'notes', l: 'Notes', type: 'textarea' },
     ],
@@ -822,7 +822,7 @@ async function readCarPhoto(file, s, trip) {
     const yr = (trip.data.start || '').slice(0, 4);
     const r = await Ticket.readCar(file, yr ? +yr : undefined);
     let n = 0;
-    for (const [k, v] of Object.entries(r)) { const el = $('#f_' + k, s); if (el && v) { el.value = v; el.classList.add('ocr-filled'); n++; } }
+    for (const [k, v] of Object.entries(r)) { const el = $('#f_' + k, s); if (el && v) { el.value = el.matches('[data-money]') ? moneyText(v) : v; el.classList.add('ocr-filled'); n++; } }
     st.innerHTML = n ? `${icon('check', 'sm')} ${esc(t('Filled %d fields from the ticket. Please check them.', n))}` : esc(t('Could not read the booking. Please type the details.'));
   } catch (err) {
     console.warn(err);
@@ -1003,7 +1003,7 @@ function fieldHTML(f, v) {
     case 'image': return `<div class="field"><span>${esc(label)}</span><div id="${id}_prev">${val ? `<img class="photo" src="${esc(val)}" alt="">` : ''}</div>
       <div class="btn-row"><label class="btn ghost">${icon('camera', 'sm')} ${esc(t('Choose photo'))}<input type="file" accept="image/*" id="${id}" hidden></label>${val ? `<button type="button" class="btn danger" data-clear="${f.k}">${esc(t('Remove photo'))}</button>` : ''}</div></div>`;
     case 'place': return `<div class="field"><span>${esc(label)}</span><div class="row"><input id="${id}" value="${esc(val.text || '')}" style="flex:1" autocomplete="off" placeholder="${esc(t('Type a place, then tap search'))}" enterkeyhint="search"><button type="button" class="btn ghost" data-place-search="${f.k}" style="min-height:46px">${icon('search', 'sm')}</button></div><div id="${id}_res" class="small"></div></div>`;
-    default: return `<label class="field"><span>${esc(label)}</span><input id="${id}" type="${f.type === 'number' ? 'text' : (f.type || 'text')}" ${f.type === 'number' ? 'inputmode="decimal" autocomplete="off"' : ''} value="${esc(val)}" ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.up ? 'autocapitalize="characters"' : ''}></label>`;
+    default: return `<label class="field"><span>${esc(label)}</span><input id="${id}" type="${f.type === 'number' ? 'text' : (f.type || 'text')}" ${f.money ? 'inputmode="numeric" data-money placeholder="$0.00" autocomplete="off"' : f.type === 'number' ? 'inputmode="decimal" autocomplete="off"' : ''} value="${esc(f.money ? moneyText(val) : val)}" ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.up ? 'autocapitalize="characters"' : ''}></label>`;
   }
 }
 function openForm({ title, fields, values, onSave, onDelete }) {
@@ -1074,6 +1074,17 @@ function openForm({ title, fields, values, onSave, onDelete }) {
   if (first && !values[flat[0].k]) setTimeout(() => first.focus(), 250);
 }
 // "213,21" hay "213.21" hay "$1,213.21" -> "213.21" / "1213.21"
+// Ô tiền: gõ số, tự hiện dạng $2,018.53 (2 số cuối là cent)
+function moneyText(v) {
+  const n = +numVal(v); if (v === '' || v == null || !isFinite(n) || (!n && !String(v).trim())) return '';
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.matches || !el.matches('input[data-money]')) return;
+  const dg = el.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11);
+  el.value = dg ? '$' + (+dg / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+  el.setSelectionRange(el.value.length, el.value.length);
+});
 function numVal(s) {
   s = String(s || '').replace(/[^\d.,-]/g, '');
   return s.includes('.') && s.includes(',') ? s.replace(/,/g, '') : s.replace(',', '.');
