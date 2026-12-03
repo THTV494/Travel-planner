@@ -656,3 +656,31 @@ body.on-trip { background: var(--cream, #fff8e6); }
 .ocr-status:has(.ocr-more) { flex-wrap: wrap; }
 .ocr-more { flex-basis: 100%; }
 .fl-actions.two { grid-template-columns: 1fr 1fr; }
+
+/* v20: wild hip-hop – arms, spins, jumps */
+.dk-spin { transform-origin: 192px 430px; animation: dkSpin 4s cubic-bezier(.4,0,.2,1) infinite; }
+.dk-armL { transform-origin: 100px 282px; animation: dkArmL 2s ease-in-out infinite; }
+.dk-armR { transform-origin: 226px 276px; animation: dkArmR 2s ease-in-out infinite; }
+@keyframes dkArmL { 0%,100% { transform: rotate(10deg); } 12% { transform: rotate(60deg); } 25% { transform: rotate(145deg); } 37% { transform: rotate(120deg); } 50% { transform: rotate(25deg); } 62% { transform: rotate(150deg); } 75% { transform: rotate(40deg); } 87% { transform: rotate(130deg); } }
+@keyframes dkArmR { 0%,100% { transform: rotate(-10deg); } 12% { transform: rotate(-60deg); } 25% { transform: rotate(-145deg); } 37% { transform: rotate(-120deg); } 50% { transform: rotate(-150deg); } 62% { transform: rotate(-25deg); } 75% { transform: rotate(-130deg); } 87% { transform: rotate(-40deg); } }
+@keyframes dkSpin { 0%,72% { transform: translateY(0) scaleX(1); } 78% { transform: translateY(-40px) scaleX(.05); } 82% { transform: translateY(-55px) scaleX(-1); } 86% { transform: translateY(-40px) scaleX(.05); } 92% { transform: translateY(0) scaleX(1); } 96% { transform: translateY(6px) scaleX(1.04) scaleY(.95); } }
+@keyframes dkSway { 0%,100% { transform: translateX(-12px) rotate(-9deg); } 50% { transform: translateX(12px) rotate(9deg); } }
+@keyframes dkHead { 0%,50%,100% { transform: rotate(0) translateY(0); } 25% { transform: rotate(14deg) translate(8px, 10px); } 75% { transform: rotate(-13deg) translate(-8px, 10px); } }
+@keyframes dkStepL { 0%,50%,100% { transform: translateY(0) rotate(0); } 22% { transform: translate(-10px, -26px) rotate(-28deg); } }
+@keyframes dkStepR { 0%,50%,100% { transform: translateY(0) rotate(0); } 72% { transform: translate(10px, -26px) rotate(28deg); } }
+
+/* v20: cute doodle tiles */
+.tile-art { width: 58px; height: 58px; display: block; }
+.tile-art .doodle { width: 100%; height: 100%; display: block; transition: transform .2s; }
+.tile:active .tile-art .doodle { transform: rotate(-6deg) scale(1.08); }
+
+/* v20: destination photo behind every section page */
+body.photo-bg { background: #1e1e22; }
+body.photo-bg::before { content: ''; position: fixed; inset: 0; z-index: -2; background: var(--trip-photo); }
+body.photo-bg::after { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,.18) 35%, rgba(0,0,0,.35) 70%, rgba(0,0,0,.6) 100%); }
+body.photo-bg .bar, body.photo-bg.themed .bar { background: rgba(18,18,22,.38); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); }
+body.photo-bg .fl-hero { background: transparent; }
+body.photo-bg .sec-title, body.photo-bg .wrap > h3, body.photo-bg .wrap > .sec-title { color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+body.photo-bg::after { background: linear-gradient(180deg, rgba(0,0,0,.3) 0%, rgba(0,0,0,.1) 35%, rgba(0,0,0,.3) 70%, rgba(0,0,0,.55) 100%); }
+body.photo-bg .days, body.photo-bg.themed .days { background: rgba(18,18,22,.3); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+body.photo-bg .list-h, body.photo-bg .list-h b, body.photo-bg .wrap > .small, body.photo-bg .wrap > .muted, body.photo-bg .wrap > p, body.photo-bg .wrap > label > span { color: #fff !important; text-shadow: 0 1px 4px rgba(0,0,0,.55); }

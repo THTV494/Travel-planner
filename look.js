@@ -8,10 +8,11 @@ function duckRig(cls = '') {
   return `<svg class="duck-rig ${cls}" viewBox="0 0 400 460" aria-hidden="true">
   <ellipse class="dk-shadow" cx="192" cy="440" rx="84" ry="9" fill="rgba(0,0,0,.22)"/>
   <g class="dk-notes"><text x="318" y="150">♪</text><text x="24" y="120">♫</text></g>
-  <g class="dk-sway">
+  <g class="dk-spin"><g class="dk-sway">
     ${leg(160, 'dk-legL')}${leg(226, 'dk-legR')}
     <g class="dk-bounce">
-      <g class="dk-body"><image href="duck-body.png" width="400" height="400"/></g>
+      <g class="dk-body"><image href="duck-torso.png" width="400" height="400"/></g>
+      <g class="dk-armL"><image href="duck-armL.png" width="400" height="400"/></g><g class="dk-armR"><image href="duck-armR.png" width="400" height="400"/></g>
       <g class="dk-head"><image href="duck-head.png" width="400" height="400"/>
         <g class="dk-beak"><image href="duck-beak.png" width="400" height="400"/></g>
         <g class="dk-lid"><ellipse cx="90" cy="150" rx="22" ry="25" fill="#fff"/><path d="M70 153 Q90 165 110 153" stroke="#141414" stroke-width="6" fill="none" stroke-linecap="round"/>
@@ -383,3 +384,34 @@ function homeSheet() {
   sh.querySelector('.hs-grip').addEventListener('click', () => set(homeSnap === 'up' ? 'down' : homeSnap === 'down' ? 'half' : 'up'));
 }
 window.addEventListener('resize', () => { const sh = $('#hs'); if (sh && sh._set) sh._set(homeSnap, false); Globe.resize(); });
+
+// ---------- Icon vẽ tay kiểu sketch cho các hạng mục ----------
+const DOODLE_STROKE = 'stroke="#4b3d38" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+const DOODLES = {
+  itinerary: `<path d="M10 16 L24 11 L40 17 L54 12 L54 48 L40 53 L24 47 L10 52 Z" fill="#f6e3c4"/><path d="M24 11 L24 47 M40 17 L40 53" fill="none"/>
+    <path d="M15 42 C22 36 26 41 31 33 S40 27 44 26" fill="none" stroke="#e0614f" stroke-dasharray="3 4"/>
+    <path d="M46 13c-5 0-8 4-6 9l6 9 6-9c2-5-1-9-6-9z" fill="#f07a68"/><circle cx="46" cy="20" r="2.2" fill="#fff"/>`,
+  map: `<circle cx="31" cy="34" r="20" fill="#a9c8ec"/>
+    <path d="M17 28c5-3 9 1 12-1s4 6 0 9-6 6-3 10c-4 1-9-4-10-9" fill="#93cf86"/>
+    <path d="M36 16c3 3 1 6 4 8s7 1 8 5c-3 2-6 1-8 4s1 7-3 9c-2-3-5-5-3-9s-4-6-2-10" fill="#93cf86"/>
+    <path d="M49 6c-4 0-6.5 3-5 7l5 7 5-7c1.5-4-1-7-5-7z" fill="#f07a68"/><circle cx="49" cy="11.5" r="1.8" fill="#fff"/>`,
+  budget: `<rect x="8" y="22" width="42" height="30" rx="7" fill="#f3b8a6"/><path d="M8 29h36a6 6 0 0 1 6 6" fill="none"/>
+    <rect x="36" y="32" width="18" height="12" rx="4" fill="#fbd9cd"/><circle cx="43" cy="38" r="2" fill="#4b3d38"/>
+    <circle cx="48" cy="15" r="8" fill="#f7cf5a"/><path d="M48 10.5v9M51 12.3c-1-1.6-5.5-1.6-5.5.6s5.5 1 5.5 3.3-4.4 2.3-5.6.6" fill="none" stroke-width="1.8"/>
+    <circle cx="16" cy="13" r="2" fill="#f7cf5a" stroke-width="1.6"/>`,
+  packing: `<path d="M25 19v-6h14v6" fill="none"/><rect x="15" y="19" width="34" height="33" rx="7" fill="#f4a3b4"/>
+    <path d="M24 25v21M32 25v21M40 25v21" fill="none" stroke="#b85a70" stroke-width="2"/>
+    <circle cx="22" cy="55.5" r="2.8" fill="#4b3d38"/><circle cx="42" cy="55.5" r="2.8" fill="#4b3d38"/>
+    <path d="M52 10l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#f7cf5a" stroke-width="1.4"/>`,
+  flights: `<path d="M6 46v-6c0-3 2-5 5-5h5l7-9h16c3 0 5 1 6 3l5 10c3 0 5 2 5 5v2c0 2-1 3-3 3H9c-2 0-3-1-3-3z" fill="#8fd3c7"/>
+    <path d="M26 30h12l4 8H21z" fill="#e8f7ff"/><path d="M32 30v8" fill="none"/>
+    <circle cx="18" cy="49" r="5.5" fill="#4b3d38"/><circle cx="18" cy="49" r="1.8" fill="#fff" stroke="none"/>
+    <circle cx="44" cy="49" r="5.5" fill="#4b3d38"/><circle cx="44" cy="49" r="1.8" fill="#fff" stroke="none"/>
+    <path d="M8 22c6-8 14-11 22-11" fill="none" stroke-dasharray="2.5 4" stroke-width="1.8"/>
+    <g transform="translate(34 2) scale(1.05)"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" fill="#f6e3c4" stroke-width="1.9"/></g>`,
+  hotels: `<rect x="14" y="22" width="32" height="30" rx="2" fill="#f2c08f"/><rect x="15" y="12" width="30" height="10" rx="2.5" fill="#f7dcb8"/>
+    <text x="30" y="19.6" font-size="7" font-weight="800" text-anchor="middle" fill="#4b3d38" stroke="none" font-family="system-ui,sans-serif">HOTEL</text>
+    <g fill="#fff8ea" stroke-width="1.8"><rect x="18" y="27" width="5" height="5" rx="1"/><rect x="27.5" y="27" width="5" height="5" rx="1"/><rect x="37" y="27" width="5" height="5" rx="1"/><rect x="18" y="36" width="5" height="5" rx="1"/><rect x="37" y="36" width="5" height="5" rx="1"/></g>
+    <path d="M26 52v-9h8v9" fill="#c98a55"/><path d="M46 52c-1-5 3-7 5-5 1-4 6-3 6 1 2 0 3 3 1 4z" fill="#9ad08a"/><path d="M6 53h53" fill="none"/>`,
+};
+const doodle = k => `<svg class="doodle" viewBox="0 0 64 64" aria-hidden="true"><g ${DOODLE_STROKE}>${DOODLES[k] || ''}</g></svg>`;

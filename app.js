@@ -183,6 +183,9 @@ function render() {
   for (const k of Object.keys(keepMaps)) if (k !== key) { keepMaps[k].remove(); delete keepMaps[k]; }
   document.body.classList.toggle('on-home', !!Store.family && !a);
   document.body.classList.toggle('on-trip', !!Store.family && a === 'trip' && !sub);
+  const bgTrip = Store.family && a === 'trip' && sub ? Store.get(id) : null;
+  document.body.classList.toggle('photo-bg', !!bgTrip);
+  if (bgTrip) document.body.style.setProperty('--trip-photo', tripBg(bgTrip).replace(/^background:/, '')); else document.body.style.removeProperty('--trip-photo');
   if (view.mount) view.mount();
   tickCountdowns();
 }
@@ -288,7 +291,7 @@ function TripView(trip) {
   <div class="wrap th-cd"><div class="card">${countdownHTML(trip)}</div></div>
   <main class="wrap stack">
     <div class="grid2">${tiles.map(([k, n, ic, sub, c]) => `<div class="tile" data-go="#/trip/${id}/${k}">
-      <span class="badge" style="color:${c};background:color-mix(in srgb,${c} 13%,transparent)">${icon(ic)}</span>
+      <span class="tile-art">${doodle(k)}</span>
       <div class="name">${esc(t(n))}</div><div class="sub">${esc(sub)}</div></div>`).join('')}</div>
     ${nextUp.length ? `<div class="card"><h3>${icon('clock')} ${esc(t('Upcoming'))}</h3><div class="stack">${nextUp.map(i => `<div class="row"><span class="badge sm">${icon(catIcon('activity', i.data.cat), 'sm')}</span><div><div style="font-weight:600">${esc(i.data.title)}</div><div class="small muted">${esc(fmt.dt(parseD(i.data.start)))}</div></div></div>`).join('')}</div></div>` : ''}
     <div class="card" id="wx">${weatherHTML(trip, null)}</div>
