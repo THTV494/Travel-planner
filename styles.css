@@ -655,3 +655,4 @@ body.on-trip { background: var(--cream, #fff8e6); }
 .ocr-more .btn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
 .ocr-status:has(.ocr-more) { flex-wrap: wrap; }
 .ocr-more { flex-basis: 100%; }
+.fl-actions.two { grid-template-columns: 1fr 1fr; }

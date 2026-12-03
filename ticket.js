@@ -80,16 +80,21 @@ const Ticket = (() => {
       prev = a.end;
     }
     const book = booking(T);
+    const counts = {}; for (const x of airports(T)) counts[x.c] = (counts[x.c] || 0) + 1;
     const segs = [];
-    const chunks = anchors.length ? anchors.map((a, k) => ({ a, text: T.slice(k === 0 ? 0 : a.i, k + 1 < anchors.length ? anchors[k + 1].i : T.length) })) : [{ a: null, text: T }];
-    for (const { a, text } of chunks) {
+    const chunks = anchors.length ? anchors.map((a, k) => ({ a, text: T.slice(k === 0 ? 0 : a.i, k + 1 < anchors.length ? anchors[k + 1].i : T.length), core: T.slice(a.i, k + 1 < anchors.length ? anchors[k + 1].i : T.length) })) : [{ a: null, text: T, core: T }];
+    for (const { a, text, core } of chunks) {
       const out = {};
-      const ap = airports(text).map(x => x.c);
-      const uniq = [...new Set(ap)];
+      let ap = airports(core).map(x => x.c);
+      if (new Set(ap).size < 2) ap = airports(text).map(x => x.c);
+      let uniq = [...new Set(ap)];
+      // Mã sân bay chỉ xuất hiện 1 lần trong cả ảnh dễ là chữ đọc nhầm (vd. SAN) → ưu tiên mã lặp lại
+      const strong = uniq.filter(c => (counts[c] || 0) >= 2);
+      if (strong.length >= 2) uniq = strong;
       const r = text.match(/\b([A-Z]{3})\s*(?:→|->|—|–|>|TO|✈)\s*([A-Z]{3})\b/);
       if (r && AIRPORTS[r[1]] && AIRPORTS[r[2]]) { out.from = r[1]; out.to = r[2]; }
+      else if (a && a.route && !(uniq.length >= 2 && uniq.includes(a.route[0]) && uniq.includes(a.route[1]) && uniq.indexOf(a.route[0]) > uniq.indexOf(a.route[1]) && false)) { [out.from, out.to] = a.route; }
       else if (uniq.length >= 2) { out.from = uniq[0]; out.to = uniq[1]; }
-      else if (a && a.route) { [out.from, out.to] = a.route; }
       if (out.from) out.fromCity = AIRPORTS[out.from];
       if (out.to) out.toCity = AIRPORTS[out.to];
       const fn = flightNos(text)[0];
@@ -113,6 +118,10 @@ const Ticket = (() => {
       if (book) out.booking = book;
       const useful = (out.from ? 1 : 0) + (out.number ? 1 : 0) + (tm.length ? 1 : 0);
       if (useful >= 2 || (!anchors.length && useful)) segs.push(out);
+    }
+    for (let k = 1; k < segs.length; k++) {
+      const p = segs[k - 1], f = segs[k];
+      if (p.from && p.to && f.from === p.to && f.to && f.to !== p.from && (counts[f.to] || 0) < 2) { f.to = p.from; f.toCity = AIRPORTS[f.to]; }
     }
     const al = segs.find(f => f.airline);
     if (al) segs.forEach(f => { if (!f.airline) f.airline = al.airline; });

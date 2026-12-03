@@ -1,5 +1,10 @@
 // Bảng dịch: khoá là tiếng Anh
 const VI = {
+"Transportation": "Di chuyển",
+"%d cars": "%d xe",
+"cars": "xe",
+"flights": "chuyến bay",
+"Snap your booking": "Chụp xác nhận là xong",
 "Car rental": "Thuê xe",
 "Pick-up": "Nhận xe",
 "Drop-off": "Trả xe",

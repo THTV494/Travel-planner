@@ -271,9 +271,8 @@ function TripView(trip) {
     ['map', 'Map', 'map', `${Store.list('place', id).length} ${t('places')}`, '#0a9966'],
     ['budget', 'Shared expenses', 'wallet', `${fmt.money(spent(trip))} ${t('spent')}`, '#ff7a54'],
     ['packing', 'Packing list', 'list-checks', `${packs.filter(p => p.data.packed).length}/${packs.length} ${t('packed')}`, '#8b5cf6'],
-    ['flights', 'Flights', 'plane', `${Store.list('flight', id).length} ${t('tickets')}`, '#0a3d91'],
+    ['flights', 'Transportation', 'plane', `${Store.list('flight', id).length} ${t('flights')} · ${Store.list('car', id).length} ${t('cars')}`, '#0a3d91'],
     ['hotels', 'Hotels', 'bed-double', `${Store.list('hotel', id).length} ${t('bookings')}`, '#0891b2'],
-    ['cars', 'Car rental', 'car', `${Store.list('car', id).length} ${t('bookings')}`, '#d97706'],
   ];
   const nextUp = items.filter(i => !i.data.done && parseD(i.data.start) >= sod(new Date())).sort((a, b) => a.data.start.localeCompare(b.data.start)).slice(0, 3);
   const html = `<section class="th">
@@ -644,15 +643,17 @@ function flightCard(f) {
 }
 function Flights(trip) {
   const list = Store.list('flight', trip.id).sort((a, b) => (a.data.dep || '').localeCompare(b.data.dep || ''));
+  const cars = Store.list('car', trip.id).sort((a, b) => (a.data.pickupAt || '').localeCompare(b.data.pickupAt || ''));
   const mine = list.filter(f => (f.data.who || []).includes(Store.userId));
   const up = list.filter(f => { const a = parseD(f.data.arr || f.data.dep); return !a || a >= new Date(); });
   const past = list.filter(f => !up.includes(f));
-  return { html: `${bar(t('Flights'), addBtn('add-flight'))}
-  <section class="fl-hero">${duckRig('fl-duck')}<div><div class="fl-hero-t">${esc(t('%d flights', list.length))}</div><div class="fl-hero-s">${esc(t('%d with you on board', mine.length))}</div></div></section>
+  return { html: `${bar(t('Transportation'), addBtn('add-flight'))}
+  <section class="fl-hero">${duckRig('fl-duck')}<div><div class="fl-hero-t">${esc(t('%d flights', list.length))}${cars.length ? ` · ${esc(t('%d cars', cars.length))}` : ''}</div><div class="fl-hero-s">${esc(t('%d with you on board', mine.length))}</div></div></section>
   <main class="wrap stack fl-wrap">
-    <div class="fl-actions"><button class="fl-big" data-act="add-flight">${icon('plane')}<b>${esc(t('Add flight'))}</b><small>${esc(t('Snap your ticket'))}</small></button></div>
+    <div class="fl-actions two"><button class="fl-big" data-act="add-flight">${icon('plane')}<b>${esc(t('Add flight'))}</b><small>${esc(t('Snap your ticket'))}</small></button><button class="fl-big" data-act="add-car">${icon('car')}<b>${esc(t('Add car rental'))}</b><small>${esc(t('Snap your booking'))}</small></button></div>
     ${up.length ? `<div class="sec-title">${esc(t('Upcoming flights'))}</div>${up.map(flightCard).join('')}` : ''}
-    ${!list.length ? `<div class="card">${empty('plane', t('No flights yet'), t('Save your boarding passes and e-tickets here.'))}</div>` : ''}
+    ${!list.length && !cars.length ? `<div class="card">${empty('plane', t('No flights yet'), t('Save your boarding passes and e-tickets here.'))}</div>` : ''}
+    ${cars.length ? `<div class="sec-title">${esc(t('Car rental'))}</div>${cars.map(carCard).join('')}` : ''}
     ${past.length ? `<div class="sec-title">${esc(t('Past flights'))}</div>${past.map(flightCard).join('')}` : ''}
   </main>` };
 }
@@ -763,10 +764,8 @@ function hotelForm(trip, item) {
   });
 }
 
-function Cars(trip) {
-  const list = Store.list('car', trip.id).sort((a, b) => (a.data.pickupAt || '').localeCompare(b.data.pickupAt || ''));
-  const dir = addr => addr ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${encodeURIComponent(addr)}">${icon('navigation', 'sm')} ${esc(t('Directions'))}</a>` : '';
-  const card = c => { const d = c.data, pu = parseD(d.pickupAt), dr = parseD(d.dropoffAt);
+const carDir = addr => addr ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${encodeURIComponent(addr)}">${icon('navigation', 'sm')} ${esc(t('Directions'))}</a>` : '';
+function carCard(c) { const d = c.data, pu = parseD(d.pickupAt), dr = parseD(d.dropoffAt);
     const days = pu && dr ? Math.max(1, Math.ceil((dr - pu) / 864e5)) : 0;
     return `<article class="card flush">
       <div class="cover tap" data-edit="${c.id}" style="${d.photo ? `background:url('${esc(d.photo)}') center/cover` : coverStyle((d.company || '') + 'car')}">${d.photo ? '' : `<span class="art">${icon('car')}</span>`}<div><h3>${esc(d.company || t('Car rental'))}</h3>${d.car ? `<div class="small">${esc(d.car)}</div>` : ''}</div></div>
@@ -779,10 +778,9 @@ function Cars(trip) {
         <div class="row">${d.code ? `<div class="grow"><div class="small muted">${esc(t('Confirmation code'))}</div><b style="font-family:ui-monospace,monospace">${esc(d.code)}</b></div>` : '<span class="grow"></span>'}${+d.price ? `<b style="color:var(--blue)">${esc(fmt.money(+d.price))}</b>` : ''}</div>
         ${d.driver ? `<div class="small muted">${icon('users', 'sm')} ${esc(t('Driver'))}: <b>${esc(d.driver)}</b></div>` : ''}
         ${(d.who || []).length ? `<div class="row" style="gap:4px">${d.who.map(id => avatar(id, 'sm')).join('')}</div>` : ''}
-        <div class="btn-row">${dir(d.pickup)}${d.phone ? `<a class="btn ghost" href="tel:${esc(d.phone.replace(/[^\d+]/g, ''))}">${icon('phone', 'sm')} ${esc(d.phone)}</a>` : ''}</div>
-      </div></article>`; };
-  return { html: `${bar(t('Car rental'), addBtn('add-car'))}<main class="wrap stack">${list.map(card).join('') || `<div class="card">${empty('car', t('No car rentals yet'), t('Snap your rental confirmation – details fill in by themselves.'))}<button class="btn coral block" data-act="add-car">${icon('plus')} ${esc(t('Add car rental'))}</button></div>`}</main>` };
-}
+        <div class="btn-row">${carDir(d.pickup)}${d.phone ? `<a class="btn ghost" href="tel:${esc(d.phone.replace(/[^\d+]/g, ''))}">${icon('phone', 'sm')} ${esc(d.phone)}</a>` : ''}</div>
+      </div></article>`; }
+const Cars = trip => Flights(trip);
 function carForm(trip, item) {
   const d = item ? item.data : {};
   const s0 = trip.data.start || isoDate(new Date()), e0 = trip.data.end || s0;
