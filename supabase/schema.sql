@@ -169,6 +169,27 @@ revoke all on function public.change_group_code(uuid, text, text) from public, a
 grant execute on function public.verify_admin(uuid, text) to authenticated;
 grant execute on function public.change_group_code(uuid, text, text) to authenticated;
 
+-- Admin đổi tên nhóm
+create or replace function public.rename_group(p_family uuid, p_admin text, p_name text) returns text
+language plpgsql security definer set search_path = public as $$
+declare n text := left(trim(coalesce(p_name, '')), 60);
+begin
+  if not public.is_member(p_family) then raise exception 'not_member'; end if;
+  if not public._admin_ok(p_family, p_admin) then perform pg_sleep(1); raise exception 'not_admin'; end if;
+  if n = '' then raise exception 'bad_name'; end if;
+  update public.families set name = n where id = p_family;
+  return n;
+end $$;
+revoke all on function public.rename_group(uuid, text, text) from public, anon;
+grant execute on function public.rename_group(uuid, text, text) to authenticated;
+
+-- Tên nhóm hiện ở màn hình nhập mã (không lộ mã)
+create or replace function public.group_name() returns text
+language sql security definer stable set search_path = public as $$
+  select name from public.families order by created_at limit 1;
+$$;
+grant execute on function public.group_name() to anon, authenticated;
+
 -- Cập nhật tức thời cho mọi máy trong nhóm
 do $$
 begin

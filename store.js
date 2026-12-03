@@ -174,6 +174,21 @@ const Store = {
     return this.family;
   },
 
+  async publicGroupName() {
+    if (!this.sb || !navigator.onLine) return null;
+    const { data, error } = await this.sb.rpc('group_name');
+    if (error) return null;
+    return data;
+  },
+
+  async renameGroup(adminName, name) {
+    const { data, error } = await this.sb.rpc('rename_group', { p_family: this.family.id, p_admin: adminName, p_name: name });
+    if (error) throw error;
+    this.family.name = data;
+    this.persist(); this.emit();
+    return data;
+  },
+
   async verifyAdmin(name) {
     const { data, error } = await this.sb.rpc('verify_admin', { p_family: this.family.id, p_admin: name });
     if (error) throw error;
@@ -213,9 +228,22 @@ const Store = {
       await this.pull();
       await this.loadPeople();
       this.subscribe();
+      this.lastError = '';
+      this._healed = false;
       this.setStatus('synced');
     } catch (e) {
       console.warn('sync failed', e);
+      this.lastError = [e && e.code, e && (e.message || e.error_description || e.msg), e && e.details, e && e.hint].filter(Boolean).join(' · ').slice(0, 300) || String(e);
+      // Tự sửa: phiên đăng nhập hỏng hoặc mất quyền thành viên → đăng nhập lại và vào lại nhóm bằng mã đã lưu
+      if (!this._healed && navigator.onLine && /JWT|jwt|401|403|42501|PGRST30|row-level|permission|not_member|session/i.test(this.lastError + ' ' + (e && e.status))) {
+        this._healed = true;
+        try {
+          if (/JWT|jwt|401|session|PGRST30/i.test(this.lastError + ' ' + (e && e.status))) { await this.sb.auth.signOut().catch(() => {}); this.userId = null; }
+          await this.ensureUser();
+          const r = await this.sb.rpc('join_family', { p_code: this.family.code, p_member: this.me.name || 'Bạn', p_color: this.me.color });
+          if (!r.error) { this._again = true; return; }
+        } catch (e2) { console.warn('heal failed', e2); }
+      }
       this.setStatus(navigator.onLine ? 'error' : 'offline');
     } finally {
       this._syncing = false;

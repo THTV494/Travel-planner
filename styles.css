@@ -338,3 +338,16 @@ body.themed .fab { background: linear-gradient(135deg, var(--th2), var(--th1)); 
 .hero.compact.trip-hero { padding-bottom: 92px; }
 .trip-hero .hero-art { width: auto; height: 86px; max-width: none; right: 0; opacity: .9; }
 .bi-p small.alt { font-size: 12px; }
+
+/* Chọn thành viên */
+.people-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card, #fff); cursor: pointer; font-weight: 600; font-size: 14px; }
+.pp input { display: none; }
+.pp:has(input:checked) { border-color: var(--blue2); background: var(--tint); color: var(--blue); }
+.pp:not(:has(input:checked)) .avatar { opacity: .45; }
+.avatar.sm { width: 26px; height: 26px; font-size: 12px; }
+.bp-who { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 14px; }
+.who-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--tint); color: var(--blue); font-weight: 600; font-size: 13px; }
+.list.plain { box-shadow: none; }
+.settle { padding: 4px 0; }
+hr.sep { border: 0; border-top: 1px dashed var(--line); margin: 8px 0; width: 100%; }

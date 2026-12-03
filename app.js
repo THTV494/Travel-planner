@@ -15,7 +15,8 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 const fmt = {
   money(v, cur) {
     const zero = ['VND', 'JPY', 'KRW', 'TWD'].includes(cur);
-    try { return new Intl.NumberFormat(LOCALE(), { style: 'currency', currency: cur || 'VND', maximumFractionDigits: zero ? 0 : 2 }).format(v || 0); }
+    cur = 'USD';
+    try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: zero ? 0 : 2 }).format(v || 0); }
     catch { return (v || 0).toLocaleString() + ' ' + cur; }
   },
   day: d => d ? d.toLocaleDateString(LOCALE(), { weekday: 'short', day: 'numeric', month: 'short' }) : '',
@@ -114,6 +115,11 @@ function applyTheme(th) {
   b.style.setProperty('--th1', th.c[0]); b.style.setProperty('--th2', th.c[1]); b.style.setProperty('--thd', th.d);
   if (meta) meta.content = th.c[0];
 }
+
+// ---------- Thành viên ----------
+const member = id => Store.members.find(m => m.user_id === id);
+const memberName = id => { const m = member(id); return m ? m.name : (id || ''); };
+const avatar = (id, size = '') => { const m = member(id) || { name: id || '?', color: '#9aa7c7' }; return `<span class="avatar ${size}" style="background:${esc(m.color || '#5b8cff')}" title="${esc(m.name)}">${esc((m.name || '?').slice(0, 1).toUpperCase())}</span>`; };
 
 // ---------- Truy vấn chuyến đi ----------
 function tripDays(trip) {
@@ -230,12 +236,10 @@ function Home() {
   </section>
   <main class="wrap lift stack">
     ${!trips.length ? `<div class="card">${empty('plane', t('No trips yet'), t('Tap + to create your first trip.'))}
-        <div class="stack"><button class="btn coral block" data-act="new-trip">${icon('plus')} ${esc(t('New trip'))}</button>
-        <button class="btn ghost block" data-act="sample">${esc(t('Create a sample trip'))}</button></div></div>` : ''}
+        <div class="stack"><button class="btn coral block" data-act="new-trip">${icon('plus')} ${esc(t('New trip'))}</button></div></div>` : ''}
     ${next ? featured(next) : ''}
     ${upcoming.length > 1 ? `<div class="sec-title">${esc(t('Upcoming'))}</div>${upcoming.slice(1).map(tripRow).join('')}` : ''}
     ${past.length ? `<div class="sec-title">${esc(t('Past trips'))}</div>${past.map(tripRow).join('')}` : ''}
-    ${!standalone ? `<div class="card small muted row tap" data-act="install">${icon('share-2')}<div class="grow"><b>${esc(t('Add to Home Screen'))}</b><br>${esc(t('In Safari, tap Share then “Add to Home Screen” to use it like an app.'))}</div>${icon('chevron-right', 'sm')}</div>` : ''}
   </main>
   <button class="fab" data-act="new-trip" aria-label="${esc(t('New trip'))}">${icon('plus')}</button>`;
   return { html };
@@ -269,7 +273,7 @@ function TripView(trip) {
   const tiles = [
     ['itinerary', 'Itinerary', 'list', `${items.length} ${t('activities')}`, '#216bd9'],
     ['map', 'Map', 'map', `${Store.list('place', id).length} ${t('places')}`, '#0a9966'],
-    ['budget', 'Budget & expenses', 'wallet', `${fmt.money(spent(trip), d.currency)} ${t('spent')}`, '#ff7a54'],
+    ['budget', 'Shared expenses', 'wallet', `${fmt.money(spent(trip))} ${t('spent')}`, '#ff7a54'],
     ['packing', 'Packing list', 'list-checks', `${packs.filter(p => p.data.packed).length}/${packs.length} ${t('packed')}`, '#8b5cf6'],
     ['flights', 'Flights', 'plane', `${Store.list('flight', id).length} ${t('tickets')}`, '#0a3d91'],
     ['hotels', 'Hotels', 'bed-double', `${Store.list('hotel', id).length} ${t('bookings')}`, '#0891b2'],
@@ -438,38 +442,73 @@ function placeSearchSheet(trip) {
 }
 
 // ---------- Ngân sách ----------
+function splitOf(e) {
+  const ids = Store.members.map(m => m.user_id);
+  const sp = Array.isArray(e.data.split) && e.data.split.length ? e.data.split : ids;
+  return sp.length ? sp : [e.data.paidBy || '?'];
+}
+function balances(ex) {
+  const bal = {};
+  for (const m of Store.members) bal[m.user_id] = { paid: 0, share: 0 };
+  for (const e of ex) {
+    const amt = +e.data.amount || 0, payer = e.data.paidBy || '?', sp = splitOf(e);
+    (bal[payer] ||= { paid: 0, share: 0 }).paid += amt;
+    for (const id of sp) (bal[id] ||= { paid: 0, share: 0 }).share += amt / sp.length;
+  }
+  return bal;
+}
+function settleUp(bal) {
+  const debt = [], cred = [];
+  for (const [id, b] of Object.entries(bal)) { const n = Math.round((b.paid - b.share) * 100) / 100; if (n < -0.004) debt.push([id, -n]); else if (n > 0.004) cred.push([id, n]); }
+  debt.sort((a, b) => b[1] - a[1]); cred.sort((a, b) => b[1] - a[1]);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < debt.length && j < cred.length) {
+    const x = Math.min(debt[i][1], cred[j][1]);
+    out.push([debt[i][0], cred[j][0], x]);
+    debt[i][1] -= x; cred[j][1] -= x;
+    if (debt[i][1] < 0.005) i++;
+    if (cred[j][1] < 0.005) j++;
+  }
+  return out;
+}
 function Budget(trip) {
-  const d = trip.data, cur = d.currency || 'VND';
   const ex = Store.list('expense', trip.id).sort((a, b) => (b.data.date || '').localeCompare(a.data.date || ''));
-  const total = spent(trip), budget = +d.budget || 0, over = budget > 0 && total > budget;
+  const total = spent(trip);
+  const bal = balances(ex);
+  const rows = Object.entries(bal).filter(([, b]) => b.paid || b.share);
+  const settle = settleUp(bal);
   const byCat = Object.keys(CATS.expense).map(k => [k, ex.filter(e => (e.data.cat || 'other') === k).reduce((a, e) => a + (+e.data.amount || 0), 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
-  const html = `${bar(t('Budget & expenses'), addBtn('add-expense'))}
+  const html = `${bar(t('Shared expenses'), addBtn('add-expense'))}
   <main class="wrap stack">
-    <div class="card on-blue" style="background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff">
-      <div class="row" style="align-items:flex-end"><div class="grow"><div class="small" style="opacity:.8">${esc(t('Spent'))}</div><div style="font-size:28px;font-weight:800">${esc(fmt.money(total, cur))}</div></div>
-      <div style="text-align:right"><div class="small" style="opacity:.8">${esc(t('Budget'))}</div><div style="font-weight:700">${budget ? esc(fmt.money(budget, cur)) : '—'}</div></div></div>
-      ${budget ? `<div class="prog" style="margin:12px 0 8px"><i style="width:${Math.min(100, total / budget * 100)}%;background:${over ? '#ff6b6b' : 'var(--coral)'}"></i></div>
-        <div class="row small"><span class="grow">${esc(over ? t('Over budget') : t('Remaining'))}</span><b>${esc(fmt.money(Math.abs(budget - total), cur))}</b></div>`
-        : `<div class="small" style="opacity:.8;margin-top:8px">${esc(t('Set a budget in trip settings'))}</div>`}
+    <div class="card on-blue" style="background:linear-gradient(135deg,var(--blue2),color-mix(in srgb,var(--blue2) 60%,#fff));color:#fff">
+      <div class="small" style="opacity:.85">${esc(t('Group total'))}</div><div style="font-size:30px;font-weight:800">${esc(fmt.money(total))}</div>
+      <div class="small" style="opacity:.85">${esc(t('%d expenses', ex.length))}</div>
     </div>
-    ${byCat.length ? `<div class="card"><h3>${esc(t('By category'))}</h3><div class="stack">${byCat.map(([k, v]) => `<div><div class="row small"><span class="grow">${icon(catIcon('expense', k), 'sm')} ${esc(catName('expense', k))}</span><b>${esc(fmt.money(v, cur))}</b></div><div class="prog" style="margin-top:5px"><i style="width:${v / total * 100}%;background:var(--coral)"></i></div></div>`).join('')}</div></div>` : ''}
+    ${rows.length ? `<div class="card"><h3>${icon('users')} ${esc(t('Who paid what'))}</h3><div class="list plain">${rows.map(([id, b]) => { const n = b.paid - b.share; return `<div class="li">${avatar(id)}<div class="grow"><div class="title">${esc(memberName(id))}</div><div class="sub">${esc(t('Paid %@', fmt.money(b.paid)))} · ${esc(t('Share %@', fmt.money(b.share)))}</div></div><b class="nowrap" style="color:${Math.abs(n) < 0.01 ? 'var(--muted)' : n > 0 ? 'var(--green)' : 'var(--red)'}">${Math.abs(n) < 0.01 ? '✓' : (n > 0 ? '+' : '−') + esc(fmt.money(Math.abs(n)))}</b></div>`; }).join('')}</div></div>` : ''}
+    ${settle.length ? `<div class="card"><h3>${icon('wallet')} ${esc(t('Settle up'))}</h3><div class="stack">${settle.map(([from, to, x]) => `<div class="row settle">${avatar(from, 'sm')}<span class="grow"><b>${esc(memberName(from))}</b> ${esc(t('pays'))} <b>${esc(memberName(to))}</b></span><b class="nowrap">${esc(fmt.money(x))}</b></div>`).join('')}</div></div>` : ''}
+    ${byCat.length ? `<div class="card"><h3>${esc(t('By category'))}</h3><div class="stack">${byCat.map(([k, v]) => `<div><div class="row small"><span class="grow">${icon(catIcon('expense', k), 'sm')} ${esc(catName('expense', k))}</span><b>${esc(fmt.money(v))}</b></div><div class="prog" style="margin-top:5px"><i style="width:${v / total * 100}%;background:var(--coral)"></i></div></div>`).join('')}</div></div>` : ''}
     <div class="list-h" style="margin-bottom:-6px">${esc(t('Expenses'))}</div>
     <div class="list">${ex.map(e => `<div class="li tap" data-edit="${e.id}"><span class="badge sm" style="color:var(--coral);background:color-mix(in srgb,var(--coral) 14%,transparent)">${icon(catIcon('expense', e.data.cat), 'sm')}</span>
-      <div class="grow"><div class="title">${esc(e.data.title)}</div><div class="sub">${esc(fmt.day(parseD(e.data.date)))}${e.data.paidBy ? ' · ' + esc(e.data.paidBy) : ''}</div></div><b class="nowrap">${esc(fmt.money(+e.data.amount, cur))}</b></div>`).join('') || `<div class="li sub">${esc(t('No expenses yet'))}</div>`}</div>
+      <div class="grow"><div class="title">${esc(e.data.title)}</div><div class="sub">${esc(fmt.day(parseD(e.data.date)))}${e.data.paidBy ? ' · ' + esc(t('%@ paid', memberName(e.data.paidBy))) : ''} · ${esc(t('split %d ways', splitOf(e).length))}</div></div><b class="nowrap">${esc(fmt.money(+e.data.amount))}</b></div>`).join('') || `<div class="li sub">${esc(t('No expenses yet'))}</div>`}</div>
   </main>`;
   return { html };
 }
 function expenseForm(trip, item) {
   const d = item ? item.data : {};
+  const ids = Store.members.map(m => m.user_id);
+  const payerDefault = d.paidBy && member(d.paidBy) ? d.paidBy : Store.userId;
   openForm({
     title: item ? t('Edit expense') : t('New expense'),
-    values: { title: d.title, amount: d.amount, cat: d.cat || 'food', date: d.date || (tripOngoing(trip) ? isoDate(new Date()) : trip.data.start), paidBy: d.paidBy ?? Store.me.name, note: d.note },
+    values: { title: d.title, amount: d.amount, cat: d.cat || 'food', date: d.date || (tripOngoing(trip) ? isoDate(new Date()) : trip.data.start), paidBy: payerDefault, split: Array.isArray(d.split) && d.split.length ? d.split : ids, note: d.note },
     fields: [
-      { k: 'title', l: 'Title', req: true }, { k: 'amount', l: `${t('Amount')} (${trip.data.currency || 'VND'})`, type: 'number', req: true, raw: true },
-      { k: 'cat', l: 'Category', type: 'select', opts: catOptions('expense') }, { k: 'date', l: 'Date', type: 'date' },
-      { k: 'paidBy', l: 'Passenger', label2: LANG === 'vi' ? 'Người trả' : 'Paid by' }, { k: 'note', l: 'Notes', type: 'textarea' },
+      { k: 'title', l: 'Title', req: true }, { k: 'amount', l: `${t('Amount')} (USD)`, type: 'number', req: true, raw: true },
+      { k: 'paidBy', l: 'Paid by', type: 'select', opts: Store.members.map(m => ({ v: m.user_id, l: m.name })) },
+      { k: 'split', l: 'Split between', type: 'people' },
+      { row: [{ k: 'cat', l: 'Category', type: 'select', opts: catOptions('expense') }, { k: 'date', l: 'Date', type: 'date' }] },
+      { k: 'note', l: 'Notes', type: 'textarea' },
     ],
-    onSave: v => Store.put('expense', { ...v, amount: +v.amount || 0 }, { id: item && item.id, tripId: trip.id }),
+    onSave: v => Store.put('expense', { ...v, amount: +v.amount || 0, split: v.split.length ? v.split : ids }, { id: item && item.id, tripId: trip.id }),
     onDelete: item && (() => Store.remove(item.id)),
   });
 }
@@ -538,7 +577,8 @@ function boardingPass(f) {
     <div class="small muted" style="padding:0 16px;font-weight:600">${esc(fmt.day(dep))}</div>
     <div class="bp-tear"></div>
     <div class="bp-info"><div><small>${esc(t('Booking code'))}</small><b>${esc(d.booking || '—')}</b></div><div><small>${esc(t('Seat'))}</small><b>${esc(d.seat || '—')}</b></div><div><small>${esc(t('Terminal'))}</small><b>${esc(d.terminal || '—')}</b></div><div><small>${esc(t('Gate'))}</small><b>${esc(d.gate || '—')}</b></div></div>
-    ${d.passenger || d.photo ? `<div class="small" style="padding:0 16px 14px;color:var(--blue2)">${d.passenger ? icon('users', 'sm') + ' ' + esc(d.passenger) + ' ' : ''}${d.photo ? icon('image', 'sm') + ' ' + esc(t('Ticket photo')) : ''}</div>` : ''}
+    ${(d.who && d.who.length) || d.passenger ? `<div class="bp-who">${(d.who || []).map(id => `<span class="who-chip">${avatar(id, 'sm')}${esc(memberName(id))}</span>`).join('')}${d.passenger ? `<span class="who-chip">${icon('users', 'sm')} ${esc(d.passenger)}</span>` : ''}</div>` : ''}
+    ${d.photo ? `<div class="small" style="padding:0 16px 14px;color:var(--blue2)">${icon('image', 'sm')} ${esc(t('Ticket photo'))}</div>` : ''}
   </article>`;
 }
 function Flights(trip) {
@@ -550,7 +590,7 @@ function flightForm(trip, item) {
   const dep = d.dep || `${trip.data.start || isoDate(new Date())}T08:00`;
   openForm({
     title: item ? t('Edit flight') : t('New flight'),
-    values: { ...d, dep, arr: d.arr || isoDT(new Date(parseD(dep).getTime() + 2 * 3600e3)) },
+    values: { ...d, who: Array.isArray(d.who) ? d.who : (item ? [] : [Store.userId]), dep, arr: d.arr || isoDT(new Date(parseD(dep).getTime() + 2 * 3600e3)) },
     fields: [
       { k: 'airline', l: 'Airline' }, { k: 'number', l: 'Flight number', up: true },
       { row: [{ k: 'from', l: 'From', ph: 'SGN', up: true }, { k: 'to', l: 'To', ph: 'HAN', up: true }] },
@@ -558,7 +598,7 @@ function flightForm(trip, item) {
       { k: 'dep', l: 'Departure', type: 'datetime-local' }, { k: 'arr', l: 'Arrival', type: 'datetime-local' },
       { row: [{ k: 'booking', l: 'Booking code', up: true }, { k: 'seat', l: 'Seat', up: true }] },
       { row: [{ k: 'terminal', l: 'Terminal' }, { k: 'gate', l: 'Gate' }] },
-      { k: 'passenger', l: 'Passenger' }, { k: 'notes', l: 'Notes', type: 'textarea' }, { k: 'photo', l: 'Ticket photo', type: 'image' },
+      { k: 'who', l: 'Who is on this flight', type: 'people' }, { k: 'notes', l: 'Notes', type: 'textarea' }, { k: 'photo', l: 'Ticket photo', type: 'image' },
     ],
     onSave: v => Store.put('flight', v, { id: item && item.id, tripId: trip.id }),
     onDelete: item && (() => Store.remove(item.id)),
@@ -571,7 +611,7 @@ function viewFlight(trip, f) {
 
 // ---------- Khách sạn ----------
 function Hotels(trip) {
-  const cur = trip.data.currency || 'VND';
+  const cur = 'USD';
   const list = Store.list('hotel', trip.id).sort((a, b) => (a.data.checkIn || '').localeCompare(b.data.checkIn || ''));
   const card = h => { const d = h.data, ci = parseD(d.checkIn), co = parseD(d.checkOut); const nights = ci && co ? Math.max(0, dayDiff(ci, co)) : 0;
     return `<article class="card flush">
@@ -596,7 +636,7 @@ function hotelForm(trip, item) {
       { k: 'name', l: 'Hotel name', req: true }, { k: 'address', l: 'Address' }, { k: 'room', l: 'Room type' },
       { k: 'checkIn', l: 'Check-in', type: 'datetime-local' }, { k: 'checkOut', l: 'Check-out', type: 'datetime-local' },
       { row: [{ k: 'code', l: 'Confirmation code', up: true }, { k: 'phone', l: 'Phone', type: 'tel' }] },
-      { k: 'price', l: `${t('Price')} (${trip.data.currency || 'VND'})`, type: 'number', raw: true },
+      { k: 'price', l: `${t('Price')} (${'USD'})`, type: 'number', raw: true },
       ...(item ? [] : [{ k: 'addExpense', l: 'Add to expenses', type: 'check' }]),
       { k: 'notes', l: 'Notes', type: 'textarea' }, { k: 'photo', l: 'Booking photo', type: 'image' },
     ],
@@ -619,14 +659,12 @@ function hotelForm(trip, item) {
 function tripForm(trip) {
   const d = trip ? trip.data : {};
   const today = new Date();
-  let cur = localStorage.getItem('ht.cur') || 'VND';
   openForm({
     title: trip ? t('Edit trip') : t('New trip'),
-    values: { name: d.name, dest: { text: d.destination || '', lat: d.lat, lon: d.lon }, start: d.start || isoDate(addDays(today, 14)), end: d.end || isoDate(addDays(today, 18)), budget: d.budget || '', currency: d.currency || cur, notes: d.notes },
+    values: { name: d.name, dest: { text: d.destination || '', lat: d.lat, lon: d.lon }, start: d.start || isoDate(addDays(today, 14)), end: d.end || isoDate(addDays(today, 18)), notes: d.notes },
     fields: [
       { k: 'name', l: 'Trip name', req: true }, { k: 'dest', l: 'Destination', type: 'place' },
       { row: [{ k: 'start', l: 'Start date', type: 'date' }, { k: 'end', l: 'End date', type: 'date' }] },
-      { row: [{ k: 'budget', l: 'Budget', type: 'number', raw: true }, { k: 'currency', l: 'Currency', type: 'select', opts: CURRENCIES.map(c => ({ v: c, l: c })) }] },
       { k: 'notes', l: 'Notes', type: 'textarea' },
     ],
     onSave: async v => {
@@ -637,8 +675,7 @@ function tripForm(trip) {
         try { const r = (await searchPlaces(dest.text))[0]; if (r) { lat = r.lat; lon = r.lon; } } catch {}
       }
       if (!dest.text) { lat = null; lon = null; }
-      try { localStorage.setItem('ht.cur', rest.currency); } catch {}
-      const saved = Store.put('trip', { ...rest, budget: +rest.budget || 0, destination: dest.text, lat: lat ?? null, lon: lon ?? null }, { id: trip && trip.id, tripId: null });
+      const saved = Store.put('trip', { ...rest, currency: 'USD', destination: dest.text, lat: lat ?? null, lon: lon ?? null }, { id: trip && trip.id, tripId: null });
       if (!trip) go('#/trip/' + saved.id);
     },
   });
@@ -658,16 +695,16 @@ const HELLO_ART = `<svg class="hello-art" viewBox="0 0 360 200" aria-hidden="tru
     <path d="M78 20 Q86 20 84 14" fill="none" stroke="#5b8cff" stroke-width="2.4" stroke-linecap="round"/>
   </g>
 </svg>`;
-const GROUP_NAME = (window.HT_CONFIG && HT_CONFIG.groupName) || 'Travel Planner';
+const groupName = () => { try { return localStorage.getItem('ht.groupName') || (window.HT_CONFIG && HT_CONFIG.groupName) || 'Travel Planner'; } catch { return (window.HT_CONFIG && HT_CONFIG.groupName) || 'Travel Planner'; } };
 // Hai ngôn ngữ cùng lúc: ngôn ngữ đang chọn ở trên, ngôn ngữ kia nhỏ bên dưới
-const bi = (vi, en) => LANG === 'vi' ? `${esc(vi)}<small class="alt">${esc(en)}</small>` : `${esc(en)}<small class="alt">${esc(vi)}</small>`;
-const biText = (vi, en) => LANG === 'vi' ? `${vi} · ${en}` : `${en} · ${vi}`;
+const bi = (vi, en) => esc(LANG === 'vi' ? vi : en);
+const biText = (vi, en) => LANG === 'vi' ? vi : en;
 function Gate() {
   const code = Install.pendingCode();
   const html = `<section class="hello">
     ${HELLO_ART}
     <div class="kicker">${icon('plane-takeoff', 'sm')} Travel Planner</div>
-    <h1>${esc(GROUP_NAME)}</h1>
+    <h1 id="g-name">${esc(groupName())}</h1>
     <p>${bi('Cùng nhau lên kế hoạch cho chuyến đi', 'Plan the trip together')}</p>
   </section>
   <main class="wrap stack gate">
@@ -681,7 +718,10 @@ function Gate() {
     </div>
     <div class="lang-pick" role="group" aria-label="Language"><button class="${LANG === 'vi' ? 'on' : ''}" data-setlang="vi">🇻🇳 Tiếng Việt</button><button class="${LANG === 'en' ? 'on' : ''}" data-setlang="en">🇺🇸 English</button></div>`}
   </main>`;
-  return { html, mount() { const i = $('#g-code'); if (i) i.oninput = () => { i.value = i.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); }; } };
+  return { html, mount() {
+    const i = $('#g-code'); if (i) i.oninput = () => { i.value = i.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    Store.publicGroupName().then(n => { if (n && $('#g-name')) { $('#g-name').textContent = n; try { localStorage.setItem('ht.groupName', n); } catch {} } }).catch(() => {});
+  } };
 }
 
 // ---------- Trang nhóm ----------
@@ -692,6 +732,7 @@ function Group() {
   const html = `${bar(t('Group'), `<span class="spacer"></span>`)}
   <section class="hero compact"><div class="row"><span class="grow"><div class="small" style="opacity:.85">${esc(t('Your group'))}</div><h2 style="margin:2px 0 0">${esc(g.name)}</h2></span>${syncPill()}</div></section>
   <main class="wrap stack">
+    ${Store.status === 'error' ? `<div class="card stack" style="border:2px solid var(--red)"><b style="color:var(--red)">${icon('wifi-off', 'sm')} ${esc(t('Not synced – others cannot see your changes yet'))}</b><div class="small muted" style="word-break:break-word">${esc(Store.lastError || '')}</div><button class="btn block" data-act="resync">${icon('refresh-cw', 'sm')} ${esc(t('Try again'))}</button></div>` : ''}
     <div class="card stack"><div class="small muted">${esc(t('Access code'))}</div><div class="code-box">${esc(g.code)}</div>
       <div class="small muted">${esc(t('Send this code to friends so they can join the trip.'))}</div>
       <div class="btn-row"><button class="btn coral" data-act="invite">${icon('share-2', 'sm')} ${esc(t('Invite friends'))}</button><button class="btn ghost" data-act="copy-code">${icon('copy', 'sm')} ${esc(t('Copy'))}</button></div></div>
@@ -756,10 +797,21 @@ function adminSheet() {
     try { ok = await Store.verifyAdmin(admin); } catch (err) { console.error(err); toast(t('Something went wrong')); btn.disabled = false; return; }
     if (!ok) { btn.disabled = false; name.style.outline = '2px solid var(--red)'; return toast(t('Wrong admin name')); }
     $('#adm', s).innerHTML = `<div class="chip light" style="align-self:start">${icon('check', 'sm')} ${esc(t('Admin unlocked'))}</div>
+      <label class="field"><span>${esc(t('Group name'))}</span><input id="adm-gname" value="${esc(Store.family.name)}" maxlength="60"></label>
+      <button class="btn block" id="adm-rename">${icon('pencil', 'sm')} ${esc(t('Rename group'))}</button>
+      <hr class="sep">
       <div class="small muted">${esc(t('Current code'))}: <b>${esc(Store.family.code)}</b></div>
       <label class="field"><span>${esc(t('New access code (4–10 digits)'))}</span><input id="adm-code" class="code-input" inputmode="numeric" maxlength="10" autocomplete="off"></label>
       <button class="btn coral block" id="adm-save">${esc(t('Change code'))}</button>
       <div class="small muted">${esc(t('People already in the group stay in. New people need the new code.'))}</div>`;
+    $('#adm-rename', s).onclick = async ev => {
+      const n = $('#adm-gname', s).value.trim();
+      if (!n) return $('#adm-gname', s).focus();
+      ev.currentTarget.disabled = true;
+      try { await Store.renameGroup(admin, n); try { localStorage.setItem('ht.groupName', n); } catch {} toast(t('Group renamed')); render(); }
+      catch (err) { console.error(err); toast(t('Something went wrong') + ' — ' + String(err && err.message || '').slice(0, 100)); }
+      ev.currentTarget.disabled = false;
+    };
     const ci = $('#adm-code', s);
     ci.oninput = () => { ci.value = ci.value.replace(/\D/g, ''); };
     ci.focus();
@@ -794,6 +846,7 @@ function fieldHTML(f, v) {
   switch (f.type) {
     case 'select': return `<label class="field"><span>${esc(label)}</span><select id="${id}">${f.opts.map(o => `<option value="${esc(o.v)}" ${o.v === val ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></label>`;
     case 'textarea': return `<label class="field"><span>${esc(label)}</span><textarea id="${id}">${esc(val)}</textarea></label>`;
+    case 'people': return `<div class="field"><span>${esc(label)}</span><div class="people-pick" id="${id}">${Store.members.map(m => `<label class="pp"><input type="checkbox" value="${esc(m.user_id)}" ${(val || []).includes(m.user_id) ? 'checked' : ''}>${avatar(m.user_id, 'sm')}<span>${esc(m.name)}</span></label>`).join('') || `<span class="small muted">${esc(t('No members yet'))}</span>`}</div></div>`;
     case 'check': return `<label class="check"><input type="checkbox" id="${id}" ${val ? 'checked' : ''}><span>${esc(label)}</span></label>`;
     case 'image': return `<div class="field"><span>${esc(label)}</span><div id="${id}_prev">${val ? `<img class="photo" src="${esc(val)}" alt="">` : ''}</div>
       <div class="btn-row"><label class="btn ghost">${icon('camera', 'sm')} ${esc(t('Choose photo'))}<input type="file" accept="image/*" id="${id}" hidden></label>${val ? `<button type="button" class="btn danger" data-clear="${f.k}">${esc(t('Remove photo'))}</button>` : ''}</div></div>`;
@@ -812,6 +865,7 @@ function openForm({ title, fields, values, onSave, onDelete }) {
     for (const f of flat) {
       const el = $('#f_' + f.k, s);
       if (f.type === 'check') out[f.k] = el.checked;
+      else if (f.type === 'people') out[f.k] = [...el.querySelectorAll('input:checked')].map(i => i.value);
       else if (f.type === 'image') out[f.k] = vals[f.k] || null;
       else if (f.type === 'place') out[f.k] = { ...vals[f.k], text: el.value.trim() };
       else out[f.k] = f.up ? el.value.trim().toUpperCase() : (f.type === 'number' ? el.value.replace(',', '.') : el.value.trim());
@@ -850,7 +904,7 @@ function openForm({ title, fields, values, onSave, onDelete }) {
   });
   $('[data-save]', s).onclick = async () => {
     const v = read();
-    const missing = flat.find(f => f.req && !String(v[f.k] ?? '').trim());
+    const missing = flat.find(f => f.req && f.type !== 'people' && !String(v[f.k] ?? '').trim());
     if (missing) { const el = $('#f_' + missing.k, s); el.focus(); el.style.outline = '2px solid var(--red)'; return; }
     $('[data-save]', s).disabled = true;
     try { await onSave(v); } catch (e) { console.error(e); toast(t('Something went wrong')); }
@@ -942,6 +996,7 @@ document.addEventListener('click', async e => {
       return enterGroup(false, code, me, el);
     }
     case 'admin': return adminSheet();
+    case 'resync': toast(t('Syncing…')); await Store.sync(); render(); toast(Store.status === 'synced' ? t('Synced') : (Store.lastError || t('Something went wrong'))); return;
     case 'fam-leave':
       if (el.dataset.armed) { Store.setSharing(false); await Store.leaveFamily(); go('#/'); render(); }
       else { el.dataset.armed = 1; el.style.background = 'var(--red)'; el.style.color = '#fff'; el.innerHTML = esc(t('Leave this group?')); toast(t('You will need the code again to come back.')); }
@@ -960,7 +1015,7 @@ window.addEventListener('hashchange', () => { selDay = null; closeSheet(); windo
   obs.observe(document.body, { childList: true });
   await Store.init();
   render();
-  Install.show();
+  if (!Store.family) Install.show();
   if (Store.sharing && Store.family) Store.startLocation();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { Store.sync(); if (Store.sharing && Store.family) { Store.startLocation(); Store._lastSent = 0; } }
