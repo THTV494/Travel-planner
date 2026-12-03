@@ -41,7 +41,12 @@ const Photos = {
   place: q => String(q || '').split(',')[0].trim(),
   thumb: url => url.replace(/\/(\d+)px-/, '/330px-'),
   async lead(q) {
-    q = this.place(q); if (!q) return null;
+    const full = String(q || '').trim();
+    if (full.includes(',') && !/\d/.test(full.split(',')[0])) { const r0 = await this.leadOne(full.split(',').slice(0, 2).join(',').trim()); if (r0) return r0; }
+    return this.leadOne(this.place(q));
+  },
+  async leadOne(q) {
+    if (!q) return null;
     const k = 'lead:' + q.toLowerCase(); if (k in this.mem) return this.mem[k];
     try {
       const u = `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=1280&titles=${encodeURIComponent(q)}`;
@@ -201,6 +206,7 @@ function tripForm(trip) {
     <div class="te-body">
       <input class="te-name" value="${esc(d.name || '')}" placeholder="${esc(t('Trip name'))}" autocomplete="off" enterkeyhint="next">
       <label class="te-dest">${icon('map-pin', 'sm')}<input value="${esc(d.destination || '')}" placeholder="${esc(t('Where to? (e.g. Seattle)'))}" autocomplete="off" enterkeyhint="done"></label>
+      <div class="te-sug" hidden></div>
       <div class="te-days"></div><div class="te-range"></div>
       <div class="te-acts"><button type="button" data-dates>${icon('calendar-range')}<span>${esc(t('Change dates'))}</span></button><i></i><button type="button" data-bg>${icon('image')}<span>${esc(t('Background'))}</span></button></div>
       <textarea class="te-notes" rows="2" placeholder="${esc(t('Notes (optional)'))}">${esc(d.notes || '')}</textarea>
@@ -210,7 +216,7 @@ function tripForm(trip) {
   document.body.style.overflow = 'hidden';
   const s = sheetEl;
   const nameI = $('.te-name', s), destI = $('.te-dest input', s);
-  const seed = () => destI.value.trim() || nameI.value.trim();
+  const seed = () => st.photoQ || destI.value.trim() || nameI.value.trim();
   const long = x => parseD(x).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short', year: 'numeric' });
   const paint = () => {
     $('.te-bg', s).setAttribute('style', bgCSS(st.bg, seed()));
@@ -230,7 +236,30 @@ function tripForm(trip) {
       if (r && st.auto && seed() === q && sheetEl === s) { st.bg = r; paint(); }
     }, 650);
   };
-  destI.addEventListener('input', () => { st.lat = st.lon = null; lookup(); });
+  const sug = $('.te-sug', s);
+  let sTimer = null, sRes = [];
+  const suggest = () => {
+    clearTimeout(sTimer);
+    const q = destI.value.trim();
+    if (q.length < 3) { sug.hidden = true; return; }
+    sTimer = setTimeout(async () => {
+      try { sRes = (await searchPlaces(q)).slice(0, 6); } catch { sRes = []; }
+      if (destI.value.trim() !== q) return;
+      sug.innerHTML = sRes.map((r, i) => `<button type="button" data-sug="${i}">${icon('map-pin', 'sm')}<span><b>${esc(r.name)}</b><small>${esc(r.address)}</small></span></button>`).join('');
+      sug.hidden = !sRes.length;
+    }, 700);
+  };
+  sug.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-sug]'); if (!b) return;
+    const r = sRes[+b.dataset.sug];
+    const parts = r.address.split(',').map(x => x.trim());
+    if (parts.length > 1 && /^\d+[a-z]?$/i.test(parts[0])) parts.splice(0, 2, parts[0] + ' ' + parts[1]);
+    destI.value = /\d/.test(r.name) || parts.length > 4 ? parts.slice(0, Math.min(4, parts.length - 1)).join(', ') : `${r.name}${r.state && r.state !== r.name ? ', ' + r.state : ''}`;
+    st.lat = r.lat; st.lon = r.lon; st.photoQ = r.city ? `${r.city}${r.state ? ', ' + r.state : ''}` : r.name;
+    sug.hidden = true; destI.blur();
+    lookup();
+  });
+  destI.addEventListener('input', () => { st.lat = st.lon = null; st.photoQ = null; lookup(); suggest(); });
   nameI.addEventListener('input', () => { if (!destI.value.trim()) lookup(); });
   nameI.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); destI.focus(); } });
   destI.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); destI.blur(); } });
@@ -245,7 +274,7 @@ function tripForm(trip) {
       sv.disabled = true;
       const dest = destI.value.trim();
       let { lat, lon } = st;
-      if (dest && (lat == null || dest !== d.destination)) { try { const r = (await searchPlaces(dest))[0]; if (r) { lat = r.lat; lon = r.lon; } } catch {} }
+      if (dest && lat == null) { try { const r = (await searchPlaces(dest))[0]; if (r) { lat = r.lat; lon = r.lon; } } catch {} }
       if (!dest) { lat = null; lon = null; }
       if (st.auto && !st.bg && seed()) { try { st.bg = await Photos.lead(seed()); } catch {} }
       const saved = Store.put('trip', { ...d, name, destination: dest, start: st.start, end: st.end, notes: $('.te-notes', s).value.trim(), currency: 'USD', lat: lat ?? null, lon: lon ?? null, bg: st.bg || null }, { id: trip && trip.id, tripId: null });

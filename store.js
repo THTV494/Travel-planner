@@ -459,7 +459,7 @@ const Weather = {
 
 // ---- Tìm địa điểm (OpenStreetMap Nominatim, cần mạng) ----
 async function searchPlaces(q, near) {
-  let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q=' + encodeURIComponent(q) +
+  let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&q=' + encodeURIComponent(q) +
     '&accept-language=' + (LANG === 'vi' ? 'vi,en' : 'en');
   if (near && near.lat != null) {
     const d = 0.6;
@@ -472,5 +472,7 @@ async function searchPlaces(q, near) {
     name: x.name || x.display_name.split(',')[0],
     address: x.display_name,
     lat: +x.lat, lon: +x.lon,
+    city: x.address ? (x.address.city || x.address.town || x.address.village || x.address.hamlet || x.address.county || '') : '',
+    state: x.address ? (x.address.state || x.address.country || '') : '',
   }));
 }
