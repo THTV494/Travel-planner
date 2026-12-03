@@ -417,9 +417,10 @@ function PlacesMap(trip) {
   const html = `${bar(t('Map'), addBtn('add-place'))}
   <main class="wrap stack">
     <div id="map" class="map"></div>
+    ${trip.data.lat != null ? `<a class="btn ghost block" href="https://maps.apple.com/?ll=${trip.data.lat},${trip.data.lon}&z=12&t=m" target="_blank" rel="noopener">${icon('map', 'sm')} ${esc(t('Explore in Apple Maps'))}</a>` : ''}
     ${places.length ? `<div class="list">${places.map(p => `<div class="li">
       <span class="badge sm" style="${p.data.visited ? 'color:var(--green)' : ''}">${icon(catIcon('activity', p.data.cat), 'sm')}</span>
-      <div class="grow tap" data-focus="${p.id}"><div class="title">${esc(p.data.name)}</div><div class="sub">${esc((p.data.address || '').split(',').slice(0, 3).join(','))}</div></div>
+      <div class="grow tap" data-focus="${p.id}"><div class="title">${esc(p.data.name)} <a class="apple-link" href="https://maps.apple.com/?q=${encodeURIComponent(p.data.name)}&ll=${p.data.lat},${p.data.lon}" target="_blank" rel="noopener">${esc(t('Apple Maps'))} ›</a></div><div class="sub">${esc((p.data.address || '').split(',').slice(0, 3).join(','))}</div></div>
       <a class="btn-i" href="https://maps.apple.com/?daddr=${p.data.lat},${p.data.lon}&q=${encodeURIComponent(p.data.name)}" target="_blank" rel="noopener" aria-label="${esc(t('Directions'))}">${icon('navigation', 'sm')}</a>
       <button class="tick ${p.data.visited ? 'on' : ''}" data-visit="${p.id}" aria-label="${esc(t('Visited'))}">${p.data.visited ? icon('check', 'sm') : ''}</button>
       <button class="btn-i" data-del-place="${p.id}" aria-label="${esc(t('Delete'))}" style="color:var(--mute)">${icon('trash-2', 'sm')}</button></div>`).join('')}</div>`
@@ -442,7 +443,8 @@ function drawMap(points, center, people) {
   let st = keepMaps[key];
   if (!st || st.el !== el) {
     const map = L.map(el, { zoomControl: false, attributionControl: true }).setView(center || [39.5, -98.35], center ? 12 : 3);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    // Nền bản đồ sáng, gọn kiểu Apple Maps (CARTO Voyager)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(map);
     st = keepMaps[key] = { el, map, layer: L.layerGroup().addTo(map), fitted: false, markers: {}, remove() { map.remove(); } };
   }
   st.layer.clearLayers(); st.markers = {};
@@ -820,7 +822,7 @@ function Group() {
     <div class="card stack"><h3>${icon('settings')} ${esc(t('Settings'))}</h3>
       <div class="btn-row"><button class="btn ${LANG === 'vi' ? '' : 'ghost'}" data-setlang="vi">Tiếng Việt</button><button class="btn ${LANG === 'en' ? '' : 'ghost'}" data-setlang="en">English</button></div>
       <button class="btn ghost block" data-act="admin">${icon('star', 'sm')} ${esc(Store.adminCode ? t('Admin settings') : t('Admin login'))}</button>
-      <div class="small muted">${esc(t('Weather data by Open-Meteo.com'))} · Map © OpenStreetMap</div></div>
+      <div class="small muted">${esc(t('Weather data by Open-Meteo.com'))} · Map © OpenStreetMap, CARTO</div></div>
     <button class="btn danger block" data-act="fam-leave">${icon('log-out')} ${esc(t('Leave group'))}</button>
   </main>`;
   return {

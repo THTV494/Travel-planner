@@ -402,3 +402,5 @@ hr.sep { border: 0; border-top: 1px dashed var(--line); margin: 8px 0; width: 10
 .loc-link { display: block; color: var(--blue2); text-decoration: none; font-weight: 600; }
 .loc-addr { display: block; font-weight: 400; color: var(--muted, #778); font-size: 12px; }
 .dir-btn { color: var(--blue2); }
+.apple-link { font-size: 12px; font-weight: 600; color: var(--blue2); text-decoration: none; white-space: nowrap; }
+.pin { border-width: 2.5px; box-shadow: 0 3px 8px rgba(0,0,0,.25); }

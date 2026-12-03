@@ -1,5 +1,7 @@
 // Bảng dịch: khoá là tiếng Anh
 const VI = {
+"Explore in Apple Maps": "Khám phá trên Apple Maps",
+"Apple Maps": "Apple Maps",
 "Type a place, then tap search": "Gõ tên địa điểm rồi bấm kính lúp",
 "Ticket photo – auto-fills the details below": "Ảnh vé – tự điền thông tin bên dưới",
 "Reading your ticket…": "Đang đọc thông tin trên vé…",
