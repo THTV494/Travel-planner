@@ -645,20 +645,24 @@ function flightCard(f) {
       ${(d.who || []).length ? `<div class="fl-who">${d.who.map(id => avatar(id, 'sm')).join('')}<span>${esc(d.who.map(memberName).join(', '))}</span></div>` : ''}
     </div></article>`;
 }
+let trTab = 'flight';
 function Flights(trip) {
   const list = Store.list('flight', trip.id).sort((a, b) => (a.data.dep || '').localeCompare(b.data.dep || ''));
   const cars = Store.list('car', trip.id).sort((a, b) => (a.data.pickupAt || '').localeCompare(b.data.pickupAt || ''));
   const mine = list.filter(f => (f.data.who || []).includes(Store.userId));
   const up = list.filter(f => { const a = parseD(f.data.arr || f.data.dep); return !a || a >= new Date(); });
   const past = list.filter(f => !up.includes(f));
-  return { html: `${bar(t('Transportation'), addBtn('add-flight'))}
+  const isCar = trTab === 'car';
+  return { html: `${bar(t('Transportation'), addBtn(isCar ? 'add-car' : 'add-flight'))}
   <section class="fl-hero">${duckRig('fl-duck')}<div><div class="fl-hero-t">${esc(t('%d flights', list.length))}${cars.length ? ` · ${esc(t('%d cars', cars.length))}` : ''}</div><div class="fl-hero-s">${esc(t('%d with you on board', mine.length))}</div></div></section>
   <main class="wrap stack fl-wrap">
-    <div class="fl-actions two"><button class="fl-big" data-act="add-flight">${icon('plane')}<b>${esc(t('Add flight'))}</b><small>${esc(t('Snap your ticket'))}</small></button><button class="fl-big" data-act="add-car">${icon('car')}<b>${esc(t('Add car rental'))}</b><small>${esc(t('Snap your booking'))}</small></button></div>
-    ${up.length ? `<div class="sec-title">${esc(t('Upcoming flights'))}</div>${up.map(flightCard).join('')}` : ''}
-    ${!list.length && !cars.length ? `<div class="card">${empty('plane', t('No flights yet'), t('Save your boarding passes and e-tickets here.'))}</div>` : ''}
-    ${cars.length ? `<div class="sec-title">${esc(t('Car rental'))}</div>${cars.map(carCard).join('')}` : ''}
-    ${past.length ? `<div class="sec-title">${esc(t('Past flights'))}</div>${past.map(flightCard).join('')}` : ''}
+    <div class="fl-actions two">
+      <button class="fl-big ${!isCar ? 'on' : ''}" data-trtab="flight">${icon('plane')}<b>${esc(t('Flights'))}</b><small>${esc(t('%d flights', list.length))}</small></button>
+      <button class="fl-big ${isCar ? 'on' : ''}" data-trtab="car">${icon('car')}<b>${esc(t('Car rental'))}</b><small>${esc(t('%d cars', cars.length))}</small></button></div>
+    ${isCar ? (cars.length ? cars.map(carCard).join('') : `<div class="card">${empty('car', t('No car rentals yet'), t('Tap + to add a car rental. You can snap the booking email.'))}</div>`)
+      : `${up.length ? `<div class="sec-title">${esc(t('Upcoming flights'))}</div>${up.map(flightCard).join('')}` : ''}
+    ${!list.length ? `<div class="card">${empty('plane', t('No flights yet'), t('Tap + to add a flight. You can snap your ticket.'))}</div>` : ''}
+    ${past.length ? `<div class="sec-title">${esc(t('Past flights'))}</div>${past.map(flightCard).join('')}` : ''}`}
   </main>` };
 }
 function flightForm(trip, item) {
@@ -1125,7 +1129,7 @@ function sampleTrip() {
 // ---------- Sự kiện ----------
 document.addEventListener('click', async e => {
   if (e.target.closest('a[href]')) return;
-  const el = e.target.closest('[data-photo],[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person],[data-year]');
+  const el = e.target.closest('[data-trtab],[data-photo],[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person],[data-year]');
   if (!el || el.closest('.sheet')) return;
   const trip = route[0] === 'trip' ? Store.get(route[1]) : null;
   const sub = route[2];
@@ -1133,6 +1137,7 @@ document.addEventListener('click', async e => {
   if (ds.year) { homeYear = homeYear === ds.year ? null : ds.year; return render(); }
   if (ds.go) return go(ds.go);
   if (ds.photo) return photoViewer(trip, ds.photo);
+  if (ds.trtab) { trTab = ds.trtab; return render(); }
   if (ds.setlang) { setLang(ds.setlang); return render(); }
   if (ds.day !== undefined) { selDay = ds.day || null; return render(); }
   if (ds.addDay) return activityForm(trip, null, ds.addDay);

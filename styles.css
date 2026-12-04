@@ -768,3 +768,7 @@ body.photo-bg .tile { background: rgba(255,255,255,.92); }
 .pv-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 50%; width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; }
 .pv-nav.l { left: 10px; } .pv-nav.r { right: 10px; }
 .pv-nav[hidden], .pv-del[hidden] { display: none; }
+
+.fl-big.on { background: #1d1d1f; color: #fff; }
+.fl-big.on small { color: rgba(255,255,255,.75); }
+.fl-big.on svg { color: #f5b52e; }
