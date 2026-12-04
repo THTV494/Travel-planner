@@ -653,7 +653,7 @@ function Flights(trip) {
   const up = list.filter(f => { const a = parseD(f.data.arr || f.data.dep); return !a || a >= new Date(); });
   const past = list.filter(f => !up.includes(f));
   const isCar = trTab === 'car';
-  return { html: `${bar(t('Transportation'), addBtn(isCar ? 'add-car' : 'add-flight'))}
+  return { html: `${bar(t('Transportation'), addBtn('add-transport'))}
   <section class="fl-hero">${duckRig('fl-duck')}<div><div class="fl-hero-t">${esc(t('%d flights', list.length))}${cars.length ? ` · ${esc(t('%d cars', cars.length))}` : ''}</div><div class="fl-hero-s">${esc(t('%d with you on board', mine.length))}</div></div></section>
   <main class="wrap stack fl-wrap">
     <div class="fl-actions two">
@@ -1175,6 +1175,11 @@ document.addEventListener('click', async e => {
     case 'add-flight': return flightForm(trip, null);
     case 'add-hotel': return hotelForm(trip, null);
     case 'add-car': return carForm(trip, null);
+    case 'add-transport': {
+      const m = overlay(`<div class="tmenu" role="menu"><button type="button" data-m="flight">${icon('plane')}<span>${esc(t('Add flight'))}</span></button><button type="button" data-m="car">${icon('car')}<span>${esc(t('Add car rental'))}</span></button></div>`, 'menu');
+      m.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); m.remove(); if (!b) return; trTab = b.dataset.m; render(); (b.dataset.m === 'car' ? carForm : flightForm)(trip, null); });
+      return;
+    }
     case 'suggest': return addSuggestions(trip);
     case 'install': return Install.show(true);
     case 'invite': { const r = await Install.shareInvite(Store.family.code, Store.family.name); if (r === 'copied') toast(t('Invite link copied')); return; }
