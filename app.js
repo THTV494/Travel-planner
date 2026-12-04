@@ -761,7 +761,7 @@ function hotelForm(trip, item) {
     title: item ? t('Edit booking') : t('New booking'),
     values: { ...d, checkIn: d.checkIn || `${trip.data.start || isoDate(new Date())}T14:00`, checkOut: d.checkOut || `${trip.data.end || trip.data.start || isoDate(new Date())}T12:00`, addExpense: !item },
     fields: [
-      { k: 'name', l: 'Hotel name', req: true }, { k: 'address', l: 'Address' }, { k: 'room', l: 'Room type' },
+      { k: 'name', l: 'Hotel name', req: true, ac: { name: 'name', address: 'address' }, near: trip.data }, { k: 'address', l: 'Address', ac: { address: 'address' }, near: trip.data }, { k: 'room', l: 'Room type' },
       { k: 'checkIn', l: 'Check-in', type: 'datetime-local' }, { k: 'checkOut', l: 'Check-out', type: 'datetime-local' },
       { row: [{ k: 'code', l: 'Confirmation code', up: true }, { k: 'phone', l: 'Phone', type: 'tel' }] },
       { k: 'price', l: `${t('Price')} (${'USD'})`, type: 'number', raw: true, money: true },
@@ -774,7 +774,7 @@ function hotelForm(trip, item) {
       const changed = !item || item.data.address !== data.address || item.data.name !== data.name;
       const h = Store.put('hotel', data, { id: item && item.id, tripId: trip.id });
       if (addExpense && data.price > 0) Store.put('expense', { title: data.name, amount: data.price, cat: 'lodging', date: (data.checkIn || '').slice(0, 10), paidBy: Store.me.name }, { tripId: trip.id });
-      if (changed && navigator.onLine) {
+      if (changed && data.lat == null && navigator.onLine) {
         try { const r = (await searchPlaces(data.address ? `${data.name}, ${data.address}` : data.name))[0] || (data.address ? (await searchPlaces(data.address))[0] : null);
           if (r) Store.put('hotel', { lat: r.lat, lon: r.lon }, { id: h.id }); } catch {}
       }
@@ -810,8 +810,8 @@ function carForm(trip, item) {
       { k: 'photo', l: 'Booking photo', label2: t('Confirmation photo – auto-fills the details below'), type: 'image', onImage: (file, s) => readCarPhoto(file, s, trip) },
       { row: [{ k: 'company', l: 'Company', req: true }, { k: 'code', l: 'Confirmation code', up: true }] },
       { k: 'car', l: 'Car' },
-      { k: 'pickup', l: 'Pick-up address' }, { k: 'pickupAt', l: 'Pick-up time', type: 'datetime-local' },
-      { k: 'dropoff', l: 'Drop-off address' }, { k: 'dropoffAt', l: 'Drop-off time', type: 'datetime-local' },
+      { k: 'pickup', l: 'Pick-up address', ac: { address: 'pickup' }, near: trip.data }, { k: 'pickupAt', l: 'Pick-up time', type: 'datetime-local' },
+      { k: 'dropoff', l: 'Drop-off address', ac: { address: 'dropoff' }, near: trip.data }, { k: 'dropoffAt', l: 'Drop-off time', type: 'datetime-local' },
       { row: [{ k: 'driver', l: 'Driver' }, { k: 'phone', l: 'Phone', type: 'tel' }] },
       { k: 'price', l: `${t('Price')} (USD)`, type: 'number', money: true },
       ...(item ? [] : [{ k: 'addExpense', l: 'Add to expenses', type: 'check' }]),
@@ -1037,6 +1037,7 @@ function openForm({ title, fields, values, onSave, onDelete }) {
       else if (f.type === 'place') out[f.k] = { ...vals[f.k], text: el.value.trim() };
       else out[f.k] = f.up ? el.value.trim().toUpperCase() : (f.type === 'number' ? numVal(el.value) : el.value.trim());
     }
+    if (vals.__geo) { out.lat = vals.__geo.lat; out.lon = vals.__geo.lon; }
     return out;
   };
   // Ảnh
@@ -1049,6 +1050,34 @@ function openForm({ title, fields, values, onSave, onDelete }) {
     };
   });
   s.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { vals[b.dataset.clear] = null; $(`#f_${b.dataset.clear}_prev`, s).innerHTML = ''; b.remove(); });
+  // Gõ tên / địa chỉ: hiện danh sách gợi ý để chọn
+  flat.filter(f => f.ac).forEach(f => {
+    const input = $('#f_' + f.k, s); if (!input) return;
+    input.setAttribute('autocomplete', 'off');
+    const box = document.createElement('div'); box.className = 'te-sug ac-sug'; box.hidden = true;
+    input.closest('.field').after(box);
+    let timer = null, res = [];
+    input.addEventListener('input', () => {
+      clearTimeout(timer); const q = input.value.trim();
+      if (q.length < 3) { box.hidden = true; return; }
+      timer = setTimeout(async () => {
+        try { res = await searchAny(q, f.near); } catch { res = []; }
+        if (input.value.trim() !== q) return;
+        box.innerHTML = res.map((r, i) => `<button type="button" data-ac="${i}">${icon('map-pin', 'sm')}<span><b>${esc(r.name)}</b><small>${esc(r.address)}</small></span></button>`).join('');
+        box.hidden = !res.length;
+      }, 600);
+    });
+    input.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 250));
+    box.addEventListener('mousedown', e => e.preventDefault());
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-ac]'); if (!b) return;
+      const r = res[+b.dataset.ac];
+      const full = /^\d/.test(r.name) || !r.address ? [r.name, r.address].filter(Boolean).join(', ') : r.address;
+      for (const [src, dst] of Object.entries(f.ac)) { const el = $('#f_' + dst, s); if (el) el.value = src === 'name' ? r.name : full; }
+      vals.__geo = { lat: r.lat, lon: r.lon, k: f.k };
+      box.hidden = true; input.blur();
+    });
+  });
   // Tìm điểm đến
   s.querySelectorAll('[data-place-search]').forEach(b => {
     const k = b.dataset.placeSearch, input = $('#f_' + k, s), box = $(`#f_${k}_res`, s);

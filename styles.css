@@ -787,3 +787,4 @@ body.photo-bg .tile { background: rgba(255,255,255,.92); }
 .near-dot { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; flex: none; background: color-mix(in srgb, var(--c) 16%, transparent); }
 .near-saved { color: var(--green) !important; }
 .near-pin { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; background: #fff; border: 2.5px solid var(--c); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.ac-sug { width: 100%; margin: -6px 0 10px; position: relative; z-index: 3; }

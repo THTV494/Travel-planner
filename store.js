@@ -459,10 +459,10 @@ const Weather = {
 
 // ---- Tìm địa điểm (OpenStreetMap Nominatim, cần mạng) ----
 // Tìm địa điểm cả tên chỗ (khách sạn, cabin…) lẫn địa chỉ: Photon trước, Nominatim sau
-async function searchAny(q) {
+async function searchAny(q, near) {
   const out = [];
   try {
-    const j = await (await fetch('https://photon.komoot.io/api/?limit=6&q=' + encodeURIComponent(q))).json();
+    const j = await (await fetch('https://photon.komoot.io/api/?limit=6&q=' + encodeURIComponent(q) + (near && near.lat != null ? `&lat=${near.lat}&lon=${near.lon}` : ''))).json();
     for (const f of j.features || []) {
       const p = f.properties || {}, [lon, lat] = f.geometry.coordinates;
       const city = p.city || p.town || p.village || p.district || p.county || '';
