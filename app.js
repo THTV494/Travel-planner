@@ -398,7 +398,7 @@ function activityForm(trip, item, day) {
     fields: [
       { k: 'title', l: 'Title', req: true }, { k: 'cat', l: 'Category', type: 'select', opts: catOptions('activity') },
       { k: 'start', l: 'Start', type: 'datetime-local' }, { k: 'end', l: 'End', type: 'datetime-local' },
-      { k: 'location', l: 'Location', type: 'place', full: true, near: trip.data }, { k: 'notes', l: 'Notes', type: 'textarea' },
+      { k: 'location', l: 'Location', type: 'place', full: true, near: trip.data, ac: { name: 'location' } }, { k: 'notes', l: 'Notes', type: 'textarea' },
     ],
     onSave: v => {
       const L0 = v.location || {};
@@ -1017,7 +1017,7 @@ function fieldHTML(f, v) {
     case 'check': return `<label class="check"><input type="checkbox" id="${id}" ${val ? 'checked' : ''}><span>${esc(label)}</span></label>`;
     case 'image': return `<div class="field"><span>${esc(label)}</span><div id="${id}_prev">${val ? `<img class="photo" src="${esc(val)}" alt="">` : ''}</div>
       <div class="btn-row"><label class="btn ghost">${icon('camera', 'sm')} ${esc(t('Choose photo'))}<input type="file" accept="image/*" id="${id}" hidden></label>${val ? `<button type="button" class="btn danger" data-clear="${f.k}">${esc(t('Remove photo'))}</button>` : ''}</div></div>`;
-    case 'place': return `<div class="field"><span>${esc(label)}</span><div class="row"><input id="${id}" value="${esc(val.text || '')}" style="flex:1" autocomplete="off" placeholder="${esc(t('Type a place, then tap search'))}" enterkeyhint="search"><button type="button" class="btn ghost" data-place-search="${f.k}" style="min-height:46px">${icon('search', 'sm')}</button></div><div id="${id}_res" class="small"></div></div>`;
+    case 'place': return `<div class="field"><span>${esc(label)}</span><div class="row"><input id="${id}" value="${esc(val.text || '')}" style="flex:1" autocomplete="off" placeholder="${esc(t('Type a place to see suggestions'))}" enterkeyhint="search"><button type="button" class="btn ghost" data-place-search="${f.k}" style="min-height:46px">${icon('search', 'sm')}</button></div><div id="${id}_res" class="small"></div></div>`;
     default: return `<label class="field"><span>${esc(label)}</span><input id="${id}" type="${f.type === 'number' ? 'text' : (f.type || 'text')}" ${f.money ? 'inputmode="numeric" data-money placeholder="$0.00" autocomplete="off"' : f.type === 'number' ? 'inputmode="decimal" autocomplete="off"' : ''} value="${esc(f.money ? moneyText(val) : val)}" ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.up ? 'autocapitalize="characters"' : ''}></label>`;
   }
 }
@@ -1074,7 +1074,8 @@ function openForm({ title, fields, values, onSave, onDelete }) {
       const r = res[+b.dataset.ac];
       const full = /^\d/.test(r.name) || !r.address ? [r.name, r.address].filter(Boolean).join(', ') : r.address;
       for (const [src, dst] of Object.entries(f.ac)) { const el = $('#f_' + dst, s); if (el) el.value = src === 'name' ? r.name : full; }
-      vals.__geo = { lat: r.lat, lon: r.lon, k: f.k };
+      if (f.type === 'place') { vals[f.k] = { text: r.name, address: full, lat: r.lat, lon: r.lon }; const rb = $(`#f_${f.k}_res`, s); if (rb) rb.innerHTML = `<span style="color:var(--green)">${icon('check', 'sm')} ${esc(full)}</span>`; }
+      else vals.__geo = { lat: r.lat, lon: r.lon, k: f.k };
       box.hidden = true; input.blur();
     });
   });

@@ -72,7 +72,7 @@ const VI = {
 "Today": "Hôm nay",
 "Explore in Apple Maps": "Khám phá trên Apple Maps",
 "Apple Maps": "Apple Maps",
-"Type a place, then tap search": "Gõ tên địa điểm rồi bấm kính lúp",
+"Type a place to see suggestions": "Gõ tên địa điểm để xem gợi ý",
 "Ticket photo – auto-fills the details below": "Ảnh vé – tự điền thông tin bên dưới",
 "Reading your ticket…": "Đang đọc thông tin trên vé…",
 "Filled %d fields from the ticket. Please check them.": "Đã điền %d ô từ ảnh vé. Bạn kiểm tra lại giúp nhé.",
