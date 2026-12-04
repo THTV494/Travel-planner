@@ -424,6 +424,7 @@ function PlacesMap(trip) {
       <button class="tick ${p.data.visited ? 'on' : ''}" data-visit="${p.id}" aria-label="${esc(t('Visited'))}">${p.data.visited ? icon('check', 'sm') : ''}</button>
       <button class="btn-i" data-del-place="${p.id}" aria-label="${esc(t('Delete'))}" style="color:var(--mute)">${icon('trash-2', 'sm')}</button></div>`).join('')}</div>`
       : `<div class="card">${empty('map-pin', t('No places yet'), t('Search and save places to see them on the map.'))}</div>`}
+    ${nearHTML(trip)}
   </main>`;
   return {
     html, mount() {
@@ -431,6 +432,7 @@ function PlacesMap(trip) {
         .concat(Store.list('activity', trip.id).filter(a => a.data.lat != null).map(a => ({ lat: a.data.lat, lon: a.data.lon, label: `${a.data.title} · ${a.data.location}`, color: '#8b5cf6', ic: catIcon('activity', a.data.cat) })))
         .concat(Store.list('hotel', trip.id).filter(h => h.data.lat != null).map(h => ({ lat: h.data.lat, lon: h.data.lon, label: h.data.name, color: '#ff7a54', ic: 'bed-double' })));
       drawMap(pts, trip.data.lat != null ? [trip.data.lat, trip.data.lon] : null);
+      nearPins();
     },
   };
 }
@@ -1129,7 +1131,7 @@ function sampleTrip() {
 // ---------- Sự kiện ----------
 document.addEventListener('click', async e => {
   if (e.target.closest('a[href]')) return;
-  const el = e.target.closest('[data-trtab],[data-photo],[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person],[data-year]');
+  const el = e.target.closest('[data-near],[data-near-save],[data-near-go],[data-trtab],[data-photo],[data-act],[data-packtab],[data-wxday],[data-person],[data-go],[data-edit],[data-toggle],[data-day],[data-add-day],[data-visit],[data-del-place],[data-focus],[data-pack],[data-view-flight],[data-setlang],[data-focus-person],[data-year]');
   if (!el || el.closest('.sheet')) return;
   const trip = route[0] === 'trip' ? Store.get(route[1]) : null;
   const sub = route[2];
@@ -1137,6 +1139,9 @@ document.addEventListener('click', async e => {
   if (ds.year) { homeYear = homeYear === ds.year ? null : ds.year; return render(); }
   if (ds.go) return go(ds.go);
   if (ds.photo) return photoViewer(trip, ds.photo);
+  if (ds.near) return nearPick(trip, ds.near);
+  if (ds.nearSave) return nearSave(trip, +ds.nearSave);
+  if (ds.nearGo) return nearGo(+ds.nearGo);
   if (ds.trtab) { trTab = ds.trtab; return render(); }
   if (ds.setlang) { setLang(ds.setlang); return render(); }
   if (ds.day !== undefined) { selDay = ds.day || null; return render(); }
