@@ -34,13 +34,30 @@ async function nearCenter(trip) {
   if (r) { Store.put('trip', { lat: r.lat, lon: r.lon }, { id: trip.id }); return [r.lat, r.lon]; }
   return null;
 }
+// Gửi cùng lúc tới nhiều máy chủ Overpass, lấy cái trả lời trước; mỗi cái tối đa 14 giây
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 async function overpass(q) {
-  let last;
-  for (const host of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-    try { const r = await fetch(host, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); if (r.ok) return r.json(); last = new Error('HTTP ' + r.status); }
-    catch (e) { last = e; }
-  }
-  throw last;
+  const ctrls = [];
+  const one = async host => {
+    const c = new AbortController(); ctrls.push(c); const tm = setTimeout(() => c.abort(), 14000);
+    try {
+      const r = await fetch(host, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: c.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json(); if (j.remark && !(j.elements || []).length && /error|timed out/i.test(j.remark)) throw new Error(j.remark);
+      return j;
+    } finally { clearTimeout(tm); }
+  };
+  try { return await Promise.any(OVERPASS.map(one)); }
+  finally { ctrls.forEach(c => c.abort()); }
+}
+// Dự phòng: Photon tìm theo loại địa điểm (nhanh, ít kết quả hơn)
+const PHOTON_TAG = { food: ['restaurant', 'amenity:restaurant'], cafe: ['cafe', 'amenity:cafe'], bakery: ['bakery', 'shop:bakery'], bar: ['bar', 'amenity:bar'], brew: ['brewery', 'craft:brewery'], museum: ['museum', 'tourism:museum'], park: ['park', 'leisure:park'], fun: ['zoo', 'tourism:zoo'], shop: ['mall', 'shop:mall'], market: ['supermarket', 'shop:supermarket'], gas: ['gas station', 'amenity:fuel'], ev: ['charging station', 'amenity:charging_station'], parking: ['parking', 'amenity:parking'], pharmacy: ['pharmacy', 'amenity:pharmacy'], hospital: ['hospital', 'amenity:hospital'], atm: ['atm', 'amenity:atm'], laundry: ['laundry', 'shop:laundry'] };
+async function photonNear(key, c) {
+  const [q, tag] = PHOTON_TAG[key] || []; if (!q) return [];
+  const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${c[0]}&lon=${c[1]}&osm_tag=${tag}&limit=30&location_bias_scale=0.1`)).json();
+  return (j.features || []).map(f => { const p = f.properties || {}, [lon, lat] = f.geometry.coordinates;
+    return { name: p.name || t(NEAR_CATS.find(x => x[0] === key)[1]), sub: [p.housenumber, p.street, p.city].filter(Boolean).join(' '), lat, lon, km: kmBetween(c, [lat, lon]) }; })
+    .filter(r => r.km < 40).sort((a, b) => a.km - b.km);
 }
 async function nearFetch(key, c) {
   const cat = NEAR_CATS.find(x => x[0] === key);
@@ -57,9 +74,11 @@ async function nearFetch(key, c) {
       .filter((x, i, arr) => arr.findIndex(y => kmBetween([x.lat, x.lon], [y.lat, y.lon]) < 0.15) === i)
       .sort((a, b) => (!!b.img - !!a.img) || a.km - b.km).slice(0, 30);
   }
-  for (const R of [3000, 10000, 25000]) {
+  for (const R of [4000, 20000]) {
     const parts = cat[4].split(';').map(s => (s.startsWith('nwr') ? s : `nwr(around:R)${s}`).replace(/R\)/, `${R})`) + ';').join('');
-    const j = await overpass(`[out:json][timeout:25];(${parts});out center tags 80;`);
+    let j;
+    try { j = await overpass(`[out:json][timeout:12];(${parts});out center tags 60;`); }
+    catch (e) { const alt = await photonNear(key, c).catch(() => []); if (alt.length) return alt.slice(0, 40); throw e; }
     const out = (j.elements || []).map(e => {
       const g = e.tags || {}, lat = e.lat ?? (e.center && e.center.lat), lon = e.lon ?? (e.center && e.center.lon);
       if (lat == null || !g.name && !['gas', 'ev', 'parking', 'atm'].includes(key)) return null;
@@ -69,7 +88,7 @@ async function nearFetch(key, c) {
     }).filter(Boolean);
     const seen = new Set();
     const uniq = out.sort((a, b) => a.km - b.km).filter(x => { const k = x.name + Math.round(x.lat * 1e3); return !seen.has(k) && seen.add(k); });
-    if (uniq.length >= 6 || R === 25000) return uniq.slice(0, 40);
+    if (uniq.length >= 6 || R === 20000) return uniq.slice(0, 40);
   }
   return [];
 }
