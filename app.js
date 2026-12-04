@@ -492,37 +492,46 @@ function splitOf(e) {
   const sp = Array.isArray(e.data.split) && e.data.split.length ? e.data.split : ids;
   return sp.length ? sp : [e.data.paidBy || '?'];
 }
+// Chia theo cent: phần cent lẻ tính cho người trả (nếu có trong nhóm chia), không bị lệch 0.01
+function shareCents(e) {
+  const amt = Math.round((+e.data.amount || 0) * 100), payer = e.data.paidBy || '?', sp = [...new Set(splitOf(e))];
+  const base = Math.floor(amt / sp.length); let rest = amt - base * sp.length;
+  const order = sp.includes(payer) ? [payer, ...sp.filter(x => x !== payer)] : sp;
+  const out = {};
+  for (const id of order) { out[id] = base + (rest > 0 ? 1 : 0); if (rest > 0) rest--; }
+  return out;
+}
 function balances(ex) {
   const bal = {};
   for (const m of Store.members) bal[m.user_id] = { paid: 0, share: 0 };
   for (const e of ex) {
-    const amt = +e.data.amount || 0, payer = e.data.paidBy || '?', sp = splitOf(e);
-    (bal[payer] ||= { paid: 0, share: 0 }).paid += amt;
-    for (const id of sp) (bal[id] ||= { paid: 0, share: 0 }).share += amt / sp.length;
+    const payer = e.data.paidBy || '?';
+    (bal[payer] ||= { paid: 0, share: 0 }).paid += Math.round((+e.data.amount || 0) * 100);
+    for (const [id, c] of Object.entries(shareCents(e))) (bal[id] ||= { paid: 0, share: 0 }).share += c;
   }
+  for (const b of Object.values(bal)) { b.paid /= 100; b.share /= 100; }
   return bal;
 }
-function settleUp(bal) {
-  const debt = [], cred = [];
-  for (const [id, b] of Object.entries(bal)) { const n = Math.round((b.paid - b.share) * 100) / 100; if (n < -0.004) debt.push([id, -n]); else if (n > 0.004) cred.push([id, n]); }
-  debt.sort((a, b) => b[1] - a[1]); cred.sort((a, b) => b[1] - a[1]);
-  const out = [];
-  let i = 0, j = 0;
-  while (i < debt.length && j < cred.length) {
-    const x = Math.min(debt[i][1], cred[j][1]);
-    out.push([debt[i][0], cred[j][0], x]);
-    debt[i][1] -= x; cred[j][1] -= x;
-    if (debt[i][1] < 0.005) i++;
-    if (cred[j][1] < 0.005) j++;
+// Ai nợ ai: mỗi người trả lại đúng người đã trả cho mình, hai người nợ qua lại thì trừ nhau
+function settleUp(ex) {
+  const owe = {};
+  for (const e of ex) {
+    const payer = e.data.paidBy || '?';
+    for (const [id, c] of Object.entries(shareCents(e))) {
+      if (id === payer || !c) continue;
+      const k = id < payer ? id + '|' + payer : payer + '|' + id;
+      owe[k] = (owe[k] || 0) + (id < payer ? c : -c);
+    }
   }
-  return out;
+  return Object.entries(owe).filter(([, c]) => c).map(([k, c]) => { const [a, b] = k.split('|'); return c > 0 ? [a, b, c / 100] : [b, a, -c / 100]; })
+    .sort((x, y) => y[2] - x[2]);
 }
 function Budget(trip) {
   const ex = Store.list('expense', trip.id).sort((a, b) => (b.data.date || '').localeCompare(a.data.date || ''));
   const total = spent(trip);
   const bal = balances(ex);
   const rows = Object.entries(bal).filter(([, b]) => b.paid || b.share);
-  const settle = settleUp(bal);
+  const settle = settleUp(ex);
   const byCat = Object.keys(CATS.expense).map(k => [k, ex.filter(e => (e.data.cat || 'other') === k).reduce((a, e) => a + (+e.data.amount || 0), 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
   const html = `${bar(t('Shared expenses'), addBtn('add-expense'))}
   <main class="wrap stack">
